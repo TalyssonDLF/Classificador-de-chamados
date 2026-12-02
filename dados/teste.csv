@@ -1,0 +1,33 @@
+texto,categoria
+Fui bloqueado depois de tentar fazer login várias vezes,acesso
+O funcionário novo recebeu o convite mas não consegue entrar,acesso
+Perdi meu autenticador e preciso voltar a acessar minha conta,acesso
+Preciso de permissão para movimentar a área administrativa,acesso
+O endereço de recuperação de senha não está mais válido,acesso
+O sistema pede para confirmar o e-mail antes de iniciar a sessão,acesso
+Quero substituir o número usado na confirmação em duas etapas,acesso
+Minha sessão não inicia com as credenciais da empresa,acesso
+Apareceram dois débitos para a mesma assinatura na fatura,cobranca
+Quero cancelar a cobrança e pedir o dinheiro de volta,cobranca
+Paguei a fatura ontem mas a mensalidade consta atrasada,cobranca
+A empresa precisa da segunda via do recibo de pagamento,cobranca
+A última parcela veio com um valor maior que o previsto,cobranca
+O boleto da renovação não aceita pagamento por estar vencido,cobranca
+Quero trocar a forma de cobrança dos próximos meses,cobranca
+Minha nota fiscal saiu em nome de outra unidade,cobranca
+O sistema não salva os dados quando clico em confirmar,erro
+A consulta fica em branco ao aplicar o filtro de data,erro
+Sempre que tento anexar um documento aparece uma falha,erro
+Depois da atualização o aplicativo fecha ao imprimir,erro
+Baixei o relatório e o arquivo saiu sem nenhuma linha,erro
+O formulário gera erro ao enviar a alteração de endereço,erro
+Os registros aparecem repetidos depois de importar o arquivo,erro
+A tela do histórico fica parada com o indicador de carregamento,erro
+Gostaria de uma opção para baixar pedidos filtrados como planilha,solicitacao
+Precisamos incluir uma coluna para mostrar o responsável,solicitacao
+Podem adicionar um campo opcional para referência interna,solicitacao
+Quero programar um e-mail com o resumo dos pedidos todo dia,solicitacao
+Seria bom permitir que cada equipe customize o painel,solicitacao
+Quero ordenar os chamados pelo tempo de espera,solicitacao
+Como posso cadastrar um novo modelo de impressão,solicitacao
+Dá para adicionar uma visão que reúne os registros da semana,solicitacao

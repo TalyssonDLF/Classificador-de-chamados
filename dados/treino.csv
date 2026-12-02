@@ -1,0 +1,81 @@
+texto,categoria
+Minha senha expirou e não consigo entrar no sistema,acesso
+Não recebo o código de autenticação pelo celular,acesso
+A senha provisória não foi aceita no primeiro login,acesso
+Preciso desbloquear minha conta após errar a senha,acesso
+O link para redefinir minha senha venceu,acesso
+Meu usuário perdeu permissão para acessar a área de relatórios,acesso
+Solicito a liberação de acesso para uma nova pessoa da equipe,acesso
+Meu login está sendo recusado mesmo com a senha correta,acesso
+Não consigo autenticar com minha conta corporativa,acesso
+Recebo acesso negado ao abrir o painel de administração,acesso
+Troquei de telefone e perdi acesso ao aplicativo autenticador,acesso
+A confirmação de e-mail para ativar minha conta não chegou,acesso
+A conta aparece como desativada na tela de entrada,acesso
+Quero alterar o endereço de e-mail que uso para fazer login,acesso
+O perfil de atendimento não tem autorização para ver essa seção,acesso
+O convite de acesso de uma funcionária expirou,acesso
+O login com Google volta para a tela de entrada,acesso
+Após mudar minha senha fiquei bloqueado na autenticação,acesso
+Como faço para recuperar meu usuário cadastrado,acesso
+A política de permissões impede que eu abra o sistema,acesso
+A mensalidade foi cobrada duas vezes no cartão,cobranca
+Quero a segunda via da fatura deste mês,cobranca
+O pagamento via Pix foi feito mas aparece em aberto,cobranca
+Preciso receber a nota fiscal da assinatura,cobranca
+Solicito o estorno de uma cobrança indevida,cobranca
+O valor da renovação está acima do combinado,cobranca
+O boleto venceu e preciso emitir outro,cobranca
+Quero alterar o cartão utilizado no pagamento,cobranca
+Houve desconto incorreto na fatura da empresa,cobranca
+Meu reembolso ainda não entrou na conta bancária,cobranca
+A cobrança continua depois do cancelamento da assinatura,cobranca
+O comprovante mostra pagamento aprovado mas o pedido está pendente,cobranca
+Qual é a data de vencimento da próxima mensalidade,cobranca
+A nota fiscal foi emitida com o CNPJ errado,cobranca
+O parcelamento foi lançado de uma vez no cartão,cobranca
+Não reconheço a transação registrada no extrato,cobranca
+Preciso negociar uma fatura atrasada,cobranca
+A taxa de serviço veio duplicada na cobrança,cobranca
+O cupom informado não foi aplicado ao valor final,cobranca
+Como consultar o histórico de pagamentos da assinatura,cobranca
+Ao salvar o cadastro o sistema retorna erro 500,erro
+O painel fica carregando e não mostra os dados,erro
+A tela congela quando tento exportar a planilha,erro
+O aplicativo fecha sozinho ao abrir a lista de pedidos,erro
+A importação do CSV falha mesmo com o modelo correto,erro
+O botão salvar não faz nada depois que preencho o formulário,erro
+A busca deixou de retornar os registros cadastrados,erro
+Recebo uma mensagem de erro ao anexar uma imagem,erro
+O gráfico não carrega desde a última atualização,erro
+A exportação gera um arquivo vazio apesar dos dados exibidos,erro
+Ao confirmar o pedido a página fica em branco,erro
+Foram criados dois registros depois de apertar salvar uma vez,erro
+O filtro de datas mostra registros fora do intervalo,erro
+Alterações no cadastro desaparecem ao atualizar a página,erro
+O aplicativo trava ao tentar imprimir o relatório,erro
+A lista exibe informações desatualizadas após a edição,erro
+O campo de telefone apaga números ao digitar,erro
+A integração retorna falha quando envio o formulário,erro
+Um relatório que funcionava parou de abrir,erro
+O seletor de arquivos fecha sem anexar o documento,erro
+Gostaria de adicionar um filtro por unidade na listagem,solicitacao
+Precisamos de uma tela para acompanhar pedidos arquivados,solicitacao
+Seria útil baixar os dados também no formato Excel,solicitacao
+Quero receber um resumo semanal por e-mail,solicitacao
+Podem incluir um campo de observações no formulário,solicitacao
+Seria possível personalizar as colunas do relatório,solicitacao
+Preciso de uma opção para duplicar um pedido,solicitacao
+Gostaria de configurar notificações por equipe,solicitacao
+Sugiro adicionar um modo escuro ao painel,solicitacao
+Quero poder agendar uma exportação todo mês,solicitacao
+Podem colocar ordenação por prioridade na listagem,solicitacao
+Precisamos de uma configuração para ocultar gráficos opcionais,solicitacao
+Como cadastrar um novo setor no sistema,solicitacao
+Quero adicionar o nome da filial ao recibo,solicitacao
+Gostaria de editar vários itens da lista de uma vez,solicitacao
+Podem incluir uma busca por número de referência,solicitacao
+Preciso ativar um resumo de atividades do meu grupo,solicitacao
+Quero configurar um modelo de impressão com logotipo,solicitacao
+Seria útil ter um atalho para abrir o cadastro de clientes,solicitacao
+Podem adicionar agrupamento por responsável aos relatórios,solicitacao
