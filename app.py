@@ -22,6 +22,7 @@ from workflow import Feedback, Review, STEPS, conversation, revise, thread
 from accounts import admin, current, digest, editor, router, team
 from analysis_engine import PRIORITIES, STATES, Ticket, analyze, generate
 from ticket_insights import similar_tickets
+from sla import calculate, POLICY
 
 WEB = Path(__file__).parent / "web"
 
@@ -212,6 +213,10 @@ def queue(user=Depends(current)):
                       GROUP BY t.product""")}
             for product in products:
                 product.update(stats.get(product["id"], {"total":0,"latest":None}))
+        response_times = {r["ticket"]: r["first_at"] for r in db.execute(
+            "SELECT ticket,MIN(created) AS first_at FROM messages WHERE sender='team' GROUP BY ticket")}
+        resolution_times = {r["ticket"]: r["first_at"] for r in db.execute(
+            "SELECT ticket,MIN(created) AS first_at FROM events WHERE note LIKE '%→ Resolvidos%' GROUP BY ticket")}
         tickets = []
         agents = [dict(r) for r in db.execute("""SELECT id,name FROM accounts WHERE enabled=1
                   AND secret IS NOT NULL AND role!='viewer' ORDER BY name""")]
@@ -223,8 +228,10 @@ def queue(user=Depends(current)):
             analysis = json.loads(row["analysis"])
             tickets.append({k: row[k] for k in ("id","product","level","created","state","version","ai","owner","followup","linked","last_sender")}
                            | {k: payload[k] for k in ("external_id","title")}
-                           | {k: analysis[k] for k in ("category","summary","uncertain")})
-    return dict(user=user, agents=agents, steps=STEPS, members=members, products=products, tickets=tickets, priorities=PRIORITIES, states=STATES, ai=enabled())
+                           | {k: analysis[k] for k in ("category","summary","uncertain")}
+                           | {"sla": calculate(row["created"], row["level"],
+                                response_times.get(row["id"]), resolution_times.get(row["id"]))})
+    return dict(user=user, agents=agents, steps=STEPS, members=members, products=products, tickets=tickets, priorities=PRIORITIES, states=STATES, ai=enabled(), sla_policy=POLICY)
 
 
 @app.get("/api/tickets/{tid}", dependencies=[Depends(current)])
