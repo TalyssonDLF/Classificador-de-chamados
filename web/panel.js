@@ -5,6 +5,7 @@ const esc = value => String(value).replace(/[&<>"']/g, c =>
   ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
 
 const paths = {
+  board:"M3 4h18v16H3z M9 4v16 M15 4v16 M5 8h2 M11 12h2 M17 8h2",
   people:"M15 21v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a4 4 0 0 1 0 7 M18 14q4 1 4 7",
   sun:"M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5",
   moon:"M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z",
@@ -79,19 +80,20 @@ async function reload(background=false){
   render();
 }
 function navigate(target,pid=0){
-  page=target;product=pid;level=-1;query="";category=0;order=0;limit=25;expanded=null;
+  ownerFilter="all";page=target;product=pid;level=-1;query="";category=0;order=0;limit=25;expanded=null;
   render();
   window.scrollTo(0,0);
 }
 function render(){
   const isAdmin=data.user.role==="admin", write=data.user.role!=="viewer";
-  const screens=isAdmin?[...data.states,"Integrações","Acessos"]:[...data.states];
-  if(!screens[page]) page=0;
-  const nav=screens.map((name,i)=>button("nav:"+i,
-    icon(["inbox","progress","check","plug","people"][i])+name+
-    (i>=3?"":`<span class="count">${data.tickets.filter(t=>t.state===i).length}</span>`),page===i?"active":"")).join("");
+  const screens=[...data.states.slice(0,3),"Integrações","Acessos","Kanban",...data.states.slice(3)];
+  const pages=[0,5,1,6,7,2,8,...(isAdmin?[3,4]:[])];
+  if(!pages.includes(page))page=0;
+  const nav=pages.map(i=>button("nav:"+i,
+    icon(["inbox","progress","check","plug","people","board","progress","check","check"][i])+screens[i]+
+    (statesByPage[i]===undefined?"":`<span class="count">${data.tickets.filter(t=>t.state===statesByPage[i]).length}</span>`),page===i?"active":"")).join("");
   const products=data.products.map(p=>button("product:"+p.id,logo(p)+
-    `<span class="trunc">${esc(p.name)}</span><span class="count">${data.tickets.filter(t=>t.product===p.id && t.state===(page>=3?0:page)).length}</span>`,
+    `<span class="trunc">${esc(p.name)}</span><span class="count">${data.tickets.filter(t=>t.product===p.id && (workPage()?inView(t):t.state===0)).length}</span>`,
     "product "+(product===p.id?"active":""))).join("");
   app.innerHTML=`<aside>${brand}<div class="caption">Atendimento</div><nav>${nav}</nav>
     <hr><div class="caption">Softwares</div>${products}
@@ -102,19 +104,19 @@ function render(){
     <span class="hide">Atendimento</span><span class="hide">${icon("right")}</span>
     <strong>${screens[page]}</strong>
     <button class="sync" aria-label="Atualizar fila" data-action="refresh">${icon("refresh")}<span class="hide">Atualizar fila</span></button>${themeSwitch()}</header>
-    <section><div class="flex between"><div><h1>${product?esc(findProduct(product).name):screens[page]}</h1>
-    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Conecte softwares e acompanhe os envios pela API.","Convide pessoas e controle as permissões da equipe."][page]}</p></div>
+    <section class="${page===BOARD?"board-page":""}"><div class="flex between"><div><h1>${product?esc(findProduct(product).name):screens[page]}</h1>
+    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Conecte softwares e acompanhe os envios pela API.","Convide pessoas e controle as permissões da equipe.",write?"Arraste para mudar a etapa ou abra o card para responder.":"Abra um card para consultar o histórico.","Acompanhe os pedidos de informação enviados.","Confira as correções antes de resolver.","Consulte ou reabra atendimentos concluídos."][page]}</p></div>
     ${page===4?button("invite",icon("plus")+"Convidar","primary"):!write || (!isAdmin&&!data.products.length)?"":page===3 || !data.products.length?button("add",icon("plus")+"Novo software","primary"):button("new",icon("plus")+"Novo chamado","primary")}</div>
     ${page===4?people():page===3?integrations():`<div class="tabs"></div><div class="tools">
     <label class="search">${icon("search")}<input id="search" type="search" aria-label="Buscar chamados" placeholder="Buscar por título, resumo ou ID" value="${esc(query)}"><kbd>/</kbd></label>
-    <label>${icon("filter")}<select id="category" aria-label="Categoria">${options(categories,category)}</select></label>
+    ${workFilter()}<label>${icon("filter")}<select id="category" aria-label="Categoria">${options(categories,category)}</select></label>
     <label>${icon("sort")}<select id="order" aria-label="Ordenação">${options(["Prioridade","Mais recentes","Mais antigos"],order)}</select></label>
     </div><div id="cards"></div>`}</section></main>`;
-  if(page<3) cards();
+  if(workPage()) cards();
 }
 const clean = str=>str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function cards(){
-  const matches=data.tickets.filter(t=>t.state===page && (!product||product===t.product) &&
+  const matches=data.tickets.filter(t=>inView(t) && ownership(t) && (!product||product===t.product) &&
     (!category||t.category===categories[category]) &&
     clean([t.title,t.summary,"#"+t.external_id,findProduct(t.product).name].join(" ")).includes(clean(query.trim())));
   if(!data.products.length){
@@ -130,13 +132,14 @@ function cards(){
     (i?icon("p"+(i-1)):"")+name+`<span>${i?matches.filter(t=>t.level===i-1).length:matches.length}</span>`,level===i-1?"active":"")).join("");
   const visible=matches.filter(t=>level<0||t.level===level);
   if(order) visible.sort((a,b)=>(order===1?1:-1)*(b.created-a.created));
+  if(page===BOARD)return drawBoard(visible);
   $("#cards").innerHTML=visible.slice(0,limit).map(t=>{
     const p=findProduct(t.product),open=expanded?.id===t.id;
     return `<article class="priority-${t.level}"><button class="card" data-action="ticket:${t.id}" aria-expanded="${open}">
       <span class="meta">${logo(p)}<b class="trunc">${esc(p.name)}</b>
       <span class="trunc">#${esc(t.external_id)}</span><span class="hide">· ${esc(t.category)}</span> ·<time title="${date(t.created)}">${age(t.created)}</time>
       <span class="pill p${t.level}">${icon("p"+t.level)}${data.priorities[t.level]}</span></span>
-      <h2>${esc(t.title)}</h2><p>${esc(t.summary)}</p>${icon("down")}</button>
+      <h2>${esc(t.title)}</h2><p>${esc(t.summary)}</p>${attributes(t)}${icon("down")}</button>
       ${open?details(t):""}</article>`;
   }).join("") || `<div class="box empty"><h2>${data.products.length?"Nenhum chamado nesta seleção":"Conecte seu primeiro software"}</h2>
     <p>${data.products.length?"Os chamados que atenderem aos filtros aparecerão aqui.":"Cadastre o software para receber chamados pela API ou lançar manualmente."}</p>
@@ -153,10 +156,8 @@ function details(t){
     <p>Categoria sugerida · ${esc(a.category)}${a.uncertain?" (revisar)":""}<br>
     Tipo · ${kind[x.kind]} &nbsp; Alcance · ${impact[x.impact]} &nbsp; Bloqueio · ${yes(x.blocked)}<br>
     Alternativa · ${yes(x.workaround)} &nbsp; Risco · ${risk[x.risk]}</p>
-    ${data.user.role!=="viewer"?`<form id="review"><div class="grid"><label>Prioridade<select name="level">${options(data.priorities,t.level)}</select></label>
-    <label>Situação<select name="state">${options(data.states,t.state)}</select></label></div>
-    <label>Nota de revisão<textarea maxlength="600" name="note" placeholder="Obrigatória ao alterar a prioridade"></textarea></label>
-    <div><button class="primary">Salvar revisão</button></div></form>`:""}
+    ${conversationView(expanded.messages)}
+    ${canEdit()?reviewForm(t):""}
     ${events.length?"<hr><h3>Histórico</h3>":""}
     ${events.map(e=>`<p><small>${date(e.created)}</small><br>${esc(e.note)}</p>`).join("")}</div>`;
 }
@@ -164,7 +165,10 @@ function show(title,content){
   modal.innerHTML=`<div class="flex between"><h2>${title}</h2><button data-action="close" aria-label="Fechar">${icon("close")}</button></div>${content}`;
   if(!modal.open) modal.showModal();
 }
-modal.onclose=()=>modal.replaceChildren();
+modal.onclose=()=>{
+  if(modal.classList.contains("sheet"))expanded=null;
+  modal.classList.remove("sheet");modal.replaceChildren();
+};
 function showKey(key){
   show("Chave de integração",`<p>Copie agora e guarde no servidor do software. Esta chave não será exibida novamente.</p>
     <pre id="secret">${esc(key)}</pre>${button("copy","Copiar chave","primary")}`);
@@ -212,7 +216,7 @@ async function action(value){
       else app.insertAdjacentHTML("beforeend",'<div class="shade" data-action="menu"></div>');
       break;
     case "nav": navigate(id);break;
-    case "product": navigate(page>=3?0:page,product===id?0:id);break;
+    case "product": navigate(workPage()?page:0,product===id?0:id);break;
     case "level": level=id;expanded=null;limit=25;cards();break;
     case "clear": navigate(page);break;
     case "more": limit+=25;cards();break;
@@ -223,13 +227,15 @@ async function action(value){
       finally{sync.classList.remove("busy");}
       break;
     }
+    case "step":quickStep(id);break;
     case "ticket":{
+      if(page===BOARD)return openSheet(id);
       const detail=expanded?.id===id?null:await api("tickets/"+id);
       if(detail && detail.version!==data.tickets.find(t=>t.id===id).version){
         expanded=null;await reload();message("Chamado atualizado. Abra novamente.");break;
       }
       expanded=detail?{id,...detail}:null;
-      if(page<3){
+      if(workPage()){
         cards();
         const card=$( `[data-action="ticket:${id}"]`);
         card?.focus({preventScroll:true});
@@ -265,8 +271,9 @@ document.addEventListener("keydown",event=>{
 });
 app.oninput=event=>{
   const {id,value}=event.target;
-  if(!["search","category","order"].includes(id))return;
+  if(!["search","category","order","ownership"].includes(id))return;
   if(id==="search") query=value;
+  if(id==="ownership")ownerFilter=value;
   if(id==="category") category=Number(value);
   if(id==="order") order=Number(value);
   limit=25;expanded=null;cards();
@@ -293,9 +300,12 @@ document.addEventListener("submit",async event=>{
       modal.close();navigate(0);message("Chamado criado");
     }
     if(form.id==="review"){
-      await api("tickets/"+expanded.id,"PATCH",{level:Number(payload.level),state:Number(payload.state),
-        version:expanded.version,note:payload.note});
-      expanded=null;message("Revisão salva");
+      const state=Number(payload.state);
+      await api("tickets/"+form.dataset.ticket,"PATCH",{level:Number(payload.level),state,
+        version:expanded.version,note:payload.note,reply:payload.reply||"",
+        owner:Number(payload.owner)||null,followup:payload.followup||""});
+      if(modal.open)modal.close();
+      expanded=null;message((payload.reply?.trim()?"Resposta publicada":"Revisão salva")+" · "+labels[state]);
     }
     await reload();
   }catch(e){
@@ -312,8 +322,8 @@ async function start(){
     data=await api("queue");render();portalRequest();
   }catch(e){login(e.message==="Entre para acessar o painel."?"":e.message);}
 }
-start();
+document.addEventListener("DOMContentLoaded",start);
 setInterval(()=>{
-  if(data && !document.hidden && !expanded && !modal.open && !$("aside.open"))
+  if(data && !document.hidden && !expanded && !dragging && !modal.open && !$("aside.open"))
     reload(true).catch(()=>message("Não foi possível atualizar a fila"));
 },30000);

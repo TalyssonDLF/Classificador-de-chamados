@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from storage import database
+from workflow import Feedback, Review, STEPS, conversation, revise, thread
 from accounts import admin, current, digest, editor, router, team
 from analysis_engine import PRIORITIES, STATES, Ticket, analyze, generate
 
@@ -155,7 +156,7 @@ def save(db, pid, ticket, created=None):
 
 @app.post("/api/portal", dependencies=private)
 def open_portal():
-    """Autoriza apenas a criação de chamados de teste por uma hora."""
+    """Autoriza envio e acompanhamento no portal de testes por uma hora."""
     with database() as db:
         row = db.execute("SELECT digest FROM products WHERE name=?", ("Portal de testes",)).fetchone()
     if not row or not row["digest"]:
@@ -211,13 +212,18 @@ def queue(user=Depends(current)):
             for product in products:
                 product.update(stats.get(product["id"], {"total":0,"latest":None}))
         tickets = []
-        for row in db.execute("SELECT * FROM tickets ORDER BY level, created DESC, id DESC"):
+        agents = [dict(r) for r in db.execute("""SELECT id,name FROM accounts WHERE enabled=1
+                  AND secret IS NOT NULL AND role!='viewer' ORDER BY name""")]
+        for row in db.execute("""SELECT t.*,tr.owner,tr.followup,r.ticket AS linked,
+              (SELECT m.sender FROM messages m WHERE m.ticket=t.id ORDER BY m.id DESC LIMIT 1) AS last_sender
+              FROM tickets t LEFT JOIN tracking tr ON tr.ticket=t.id LEFT JOIN receipts r ON r.ticket=t.id
+              ORDER BY t.level,t.created DESC,t.id DESC"""):
             payload = json.loads(row["payload"])
             analysis = json.loads(row["analysis"])
-            tickets.append({k: row[k] for k in ("id","product","level","created","state","version","ai")}
+            tickets.append({k: row[k] for k in ("id","product","level","created","state","version","ai","owner","followup","linked","last_sender")}
                            | {k: payload[k] for k in ("external_id","title")}
                            | {k: analysis[k] for k in ("category","summary","uncertain")})
-    return dict(user=user, members=members, products=products, tickets=tickets, priorities=PRIORITIES, states=STATES, ai=enabled())
+    return dict(user=user, agents=agents, steps=STEPS, members=members, products=products, tickets=tickets, priorities=PRIORITIES, states=STATES, ai=enabled())
 
 
 @app.get("/api/tickets/{tid}", dependencies=[Depends(current)])
@@ -227,35 +233,25 @@ def detail(tid: int):
         row = db.execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
         if not row:
             raise HTTPException(404, "Chamado não encontrado.")
+        messages = thread(db,tid)
         events = [dict(r) for r in db.execute("SELECT created,note FROM events WHERE ticket=? ORDER BY " + ("id" if db.postgres else "rowid") + " DESC", (tid,))]
     return dict(ticket=json.loads(row["payload"]), analysis=json.loads(row["analysis"]),
-                version=row["version"], events=events, ai=row["ai"])
-
-
-class Review(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid", str_strip_whitespace=True)
-    level: int = Field(ge=0, le=3)
-    state: int = Field(ge=0, le=2)
-    version: int = Field(ge=1)
-    note: str = Field(default="", max_length=600)
+                version=row["version"], events=events, messages=messages, ai=row["ai"])
 
 
 @app.patch("/api/tickets/{tid}")
 def review(tid: int, change: Review, user=Depends(editor)):
-    with database() as db:
-        db.begin(write=True)
-        row = db.locked("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
-        if not row:
-            raise HTTPException(404, "Chamado não encontrado.")
-        if row["version"] != change.version:
-            raise HTTPException(409, "O chamado mudou. Abra-o novamente.")
-        if row["level"] != change.level and not change.note:
-            raise HTTPException(422, "Informe o motivo da alteração de prioridade.")
-        db.execute("UPDATE tickets SET level=?,state=?,version=version+1 WHERE id=?",
-                   (change.level, change.state, tid))
-        note = f"{user['name']} ({user['email']}) · {PRIORITIES[change.level]} · {STATES[change.state]} — {change.note}".rstrip(" —")
-        db.execute("INSERT INTO events(ticket,created,note) VALUES(?,?,?)", (tid, int(time.time()), note))
-    return {"version": change.version+1}
+    return revise(tid,change,user)
+
+
+@app.get("/api/v1/conversation")
+def get_conversation(external_id: str, key=Depends(token)):
+    return conversation(key,external_id)
+
+
+@app.post("/api/v1/conversation")
+def reply(feedback: Feedback, key=Depends(token)):
+    return conversation(key,feedback.external_id,feedback)
 
 
 @app.get("/healthz", include_in_schema=False)

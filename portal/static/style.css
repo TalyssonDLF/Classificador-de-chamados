@@ -36,3 +36,12 @@ footer{justify-content:space-between;border-top:1px solid var(--line);padding-to
 @media(max-width:530px){main{margin:15px auto}.row{grid-template-columns:1fr}.primary{padding-inline:14px}}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;color:#f2f6ff;background:#0d131f;--paper:#172130;--muted:#c4d0e3;--line:#41536a;--tint:#203759;--blue:#a9ccff}#error{color:#ffadb5}}
 @media(prefers-reduced-motion:no-preference){#receipt{animation:appear .2s ease-out}@keyframes appear{from{opacity:0;transform:translateY(6px)}}}
+#lookup{margin-bottom:14px;padding:14px 22px}
+summary{cursor:pointer;color:var(--blue);font-weight:600}
+#lookup label,#feedback label{margin-top:16px}
+#chat{margin-bottom:16px;overflow-wrap:anywhere}
+#chat p{white-space:pre-wrap}
+#confirm{background:var(--tint);color:var(--blue)}
+#feedback-error,#lookup-error{color:var(--blue)}
+#lookup-error:empty{display:none}
+#feedback button{margin:0 4px 6px 0}

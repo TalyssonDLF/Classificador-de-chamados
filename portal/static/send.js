@@ -8,7 +8,7 @@ if(location.hash.startsWith("#acesso=")){
 function access(){
   const active=Number(sessionStorage.portal?.split(".")[0])>Date.now()/1000;
   $("#locked").hidden=active;
-  form.hidden=!active;
+  form.hidden=!active;$("#lookup").hidden=!active;
 }
 access();
 const samples=[
@@ -52,7 +52,72 @@ form.onsubmit=async event=>{
     $("#protocol").textContent="Protocolo "+result.protocol;
     $("h2").textContent=result.priority;
     $("#state").textContent=result.state;
-    form.hidden=true;$("#receipt").hidden=false;window.scrollTo(0,0);
+    remember(protocol);
+    $("#receipt-title").textContent="Chamado recebido";
+    $("#chat").replaceChildren();$("#feedback").hidden=true;
+    $("#feedback-error").textContent="";$("#answer").value="";
+    form.hidden=true;$("#lookup").hidden=true;$("#receipt").hidden=false;window.scrollTo(0,0);
   }catch{error.textContent="Sem confirmação de envio. Tente novamente sem alterar os campos.";}
   finally{controls.forEach(control=>control.disabled=false);submit.textContent="Enviar chamado →";}
 };
+let conversation=null;
+function remember(id){
+  const recent=JSON.parse(localStorage.getItem("recentTests")||"[]");
+  const list=[...new Set([id,...recent].filter(Boolean))].slice(0,10);
+  localStorage.setItem("recentTests",JSON.stringify(list));
+  $("#recent").replaceChildren(...list.map(value=>new Option(value,value)));
+}
+remember(null);
+function display(data){
+  conversation=data;
+  protocol=data.external_id;
+  remember(protocol);
+  $("#lookup").hidden=form.hidden=true;
+  $("#receipt").hidden=false;
+  $("#receipt-title").textContent="Acompanhar chamado";
+  $("#protocol").textContent="Protocolo "+protocol;
+  $("h2").textContent=data.priority;
+  $("#state").textContent=data.state;
+  const chat=$("#chat");
+  chat.replaceChildren();
+  if(!data.messages.length)chat.textContent="Ainda não há mensagens.";
+  for(const item of data.messages){
+    const title=document.createElement("small"),body=document.createElement("p");
+    title.textContent=(item.sender==="team"?"Equipe":"Você")+" · "+new Date(item.created*1000).toLocaleString("pt-BR");
+    body.textContent=item.body;chat.append(title,body);
+  }
+  $("#feedback").hidden=false;
+  $("#confirm").hidden=data.state_id!==2;
+  $("#reply").textContent=[2,5].includes(data.state_id)?"Reabrir chamado":"Responder";
+}
+async function follow(action,lookup=false){
+  const err=lookup?$("#lookup-error"):$("#feedback-error");
+  err.textContent="";
+  const id=lookup?$("#number").value.trim().toUpperCase():protocol;
+  if(!/^TESTE-[A-F0-9]{12}$/.test(id)){err.textContent="Confira o protocolo.";return;}
+  const body={external_id:id,action};
+  if(action!=="read"){
+    body.version=conversation.version;
+    if(action!=="confirm"){
+      body.message=$("#answer").value.trim();
+      if(!body.message){err.textContent="Escreva uma mensagem para a equipe.";return;}
+    }else if(!confirm("Confirmar a solução e encerrar o atendimento?"))return;
+  }
+  const controls=document.querySelectorAll("button,input,textarea,select");
+  controls.forEach(b=>b.disabled=true);
+  try{
+    const r=await fetch("/followup",{method:"POST",headers:{"Content-Type":"application/json",
+      Authorization:"Bearer "+sessionStorage.portal},body:JSON.stringify(body)});
+    if(r.status===401){delete sessionStorage.portal;$("#receipt").hidden=true;access();return;}
+    const data=await r.json();
+    if(!r.ok){err.textContent=data.detail;return;}
+    if(lookup||action!=="read")$("#answer").value="";
+    $("#feedback-error").textContent="";
+    display(data);
+  }catch{err.textContent="Conexão interrompida. Atualize a conversa.";}
+  finally{controls.forEach(b=>b.disabled=false);}
+}
+$("#find").onclick=()=>follow("read",true);
+$("#update").onclick=()=>follow("read");
+$("#reply").onclick=()=>follow([2,5].includes(conversation.state_id)?"reopen":"reply");
+$("#confirm").onclick=()=>follow("confirm");

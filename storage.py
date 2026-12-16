@@ -51,6 +51,15 @@ class Store:
         self.execute("""CREATE TABLE IF NOT EXISTS receipts(
           ticket INTEGER PRIMARY KEY REFERENCES tickets(id), received BIGINT NOT NULL)""")
 
+        self.execute(f"""CREATE TABLE IF NOT EXISTS messages(
+          id {identity} PRIMARY KEY, ticket INTEGER NOT NULL REFERENCES tickets(id),
+          created BIGINT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL)""")
+        self.execute("CREATE INDEX IF NOT EXISTS conversation_idx ON messages(ticket,id)")
+        self.execute("""CREATE TABLE IF NOT EXISTS tracking(
+          ticket INTEGER PRIMARY KEY REFERENCES tickets(id), owner INTEGER REFERENCES accounts(id),
+          followup TEXT NOT NULL DEFAULT '')""")
+
+
 @contextmanager
 def database():
     url = os.getenv("DATABASE_URL")

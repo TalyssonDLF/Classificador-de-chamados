@@ -15,6 +15,12 @@
 <p>Autorize o acesso com sua conta de administrador do Nexo. O formulário será aberto após o login.</p>
 <a class="primary" href="https://nexo-chamados-dlf.onrender.com/?portal=1">Entrar pelo Nexo →</a>
 </section>
+<section hidden id="lookup">
+<details><summary>Consultar protocolo</summary>
+<label>Protocolo do chamado<input id="number" maxlength="18" placeholder="TESTE-XXXXXXXXXXXX" list="recent" autocomplete="off"></label>
+<datalist id="recent"></datalist>
+<button type="button" id="find">Ver chamado</button><p id="lookup-error" role="alert"></p>
+</details></section>
 <form hidden>
 <h1>Novo chamado</h1>
 <p>O envio entra na fila real do Nexo como <b>Portal de testes</b>. Use dados fictícios.</p>
@@ -32,8 +38,15 @@
 <footer><button type="reset">Limpar</button><button class="primary" type="submit">Enviar chamado →</button></footer>
 </form>
 <section hidden id="receipt" role="status">
-<span class="check">✓</span><h1>Chamado recebido</h1>
+<span class="check">✓</span><h1 id="receipt-title">Chamado recebido</h1>
 <p id="protocol"></p><div class="result"><small>Prioridade definida pelo Nexo</small><h2></h2><p id="state"></p></div>
+<div id="chat"></div>
+<button id="update">Atualizar conversa</button>
+<div id="feedback" hidden>
+<label id="answer-label">Mensagem para a equipe<textarea id="answer" maxlength="4000" rows="3"></textarea></label>
+<button id="reply">Responder</button>
+<button id="confirm" hidden>Confirmar solução</button>
+</div><p id="feedback-error" role="alert"></p>
 <footer><a href="https://nexo-chamados-dlf.onrender.com/" target="_blank" rel="noopener">Ver fila ↗</a><button class="primary" id="next">Enviar outro</button></footer>
 </section>
 </main></body></html>

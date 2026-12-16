@@ -44,8 +44,26 @@ def exercise(browser, width):
     assert page.locator("html").get_attribute("data-theme")=="light"
     assert page.locator(".reading").is_visible()
     page.select_option('[name=state]', '1')
-    page.click('#review button')
+    page.click('#review [data-save]')
     page.wait_for_selector('text=Revisão salva')
+    if width<980:
+        page.click('.mobile')
+    page.click('[data-action="nav:5"]')
+    page.locator('[data-lane="1"] .tile').first.click()
+    page.fill('#review [name=reply]',"Ajuste disponível")
+    page.click('#review .solve')
+    page.wait_for_selector('[data-lane="2"] .tile')
+    resolved=page.locator('[data-lane="2"] .tile').first
+    resolved.click()
+    page.wait_for_selector('.bubble.team')
+    page.click('[data-action="step:5"]')
+    page.wait_for_selector('.sheet',state="detached")
+    if width<980:
+        page.click('.mobile')
+    page.click('[data-action="nav:8"]')
+    page.locator('.card').first.click()
+    page.click('[data-action="step:1"]')
+    page.wait_for_selector('#review',state="detached")
     page.click('text=Novo chamado')
     page.select_option('#manual [name=product]', label='Sistema '+str(width))
     page.fill('[name=title]', 'Erro no site '+str(width))

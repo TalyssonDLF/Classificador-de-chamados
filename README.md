@@ -108,3 +108,19 @@ python tests/browser_flow.py
 ```
 
 Os testes da API usam banco temporário e simulam o provedor de IA. O teste de navegador exercita o painel em 390 e 1440 pixels.
+
+## Atendimento e Kanban
+
+No menu Kanban, abra o card ou arraste-o para outra etapa permitida. O quadro mostra triagem, em andamento, aguardando retorno, em validação e resolvidos. A lista Encerrados conserva os atendimentos finalizados. A passagem para resolvido limpa a data de acompanhamento. Reabrir devolve o chamado para Em andamento. O filtro Retorno atrasado verifica datas anteriores ao dia local, sem notificações automáticas.
+
+Triagem e administração podem atribuir responsáveis, registrar notas internas e responder aos chamados recebidos pela API. Marcar como resolvido sem preencher a resposta muda a situação sem publicar texto. Para chamados manuais, registre o contato externo em nota interna. Alterações de etapa pelo quadro também entram no histórico.
+
+No portal de testes, use Consultar protocolo ou Atualizar conversa no comprovante. O portal permite ao administrador simular o solicitante, responder, confirmar a solução ou reabrir informando o motivo. O navegador guarda os dez últimos protocolos de teste, sem o texto das mensagens.
+
+### Outras integrações
+
+A API disponibiliza a conversa para consulta pelo servidor de origem. Não envia e-mails nem webhooks. Mantenha o Bearer de integração no servidor e valide ali a permissão do solicitante para cada protocolo.
+
+- GET /api/v1/conversation?external_id=INC-145 retorna version, state_id, state, priority e messages. A chave limita o acesso ao software de origem. A resposta exclui notas internas, dados de responsáveis e histórico administrativo.
+- POST /api/v1/conversation usa a mesma chave e recebe um JSON como `{"external_id":"INC-145","version":2,"action":"reply","message":"O erro ocorreu no celular."}`. Use a versão atual lida pelo GET. Em conflito HTTP 409, recarregue a conversa antes de reenviar.
+- reply envia mensagem e devolve chamados em espera ou validação à equipe. confirm encerra um chamado resolvido. reopen exige justificativa e reabre um chamado resolvido ou encerrado.

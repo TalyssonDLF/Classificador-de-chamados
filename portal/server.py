@@ -81,4 +81,30 @@ def send(form: Form, authorization: str = Header("")):
         raise HTTPException(502,"O Nexo não confirmou o envio. Tente novamente com o mesmo formulário.")
 
 
+class Followup(BaseModel):
+    model_config = ConfigDict(extra="forbid",strict=True,str_strip_whitespace=True)
+    external_id: str = Field(pattern="^TESTE-[A-F0-9]{12}$")
+    action: Literal["read","reply","confirm","reopen"] = "read"
+    version: int | None = Field(default=None, ge=1)
+    message: str = Field(default="",max_length=4000)
+
+
+@app.post("/followup")
+def followup(item: Followup, authorization: str = Header("")):
+    verify(authorization)
+    url = NEXO+"/api/v1/conversation"
+    headers = {"Authorization":"Bearer "+KEY}
+    try:
+        if item.action=="read":
+            response = httpx.get(url,params={"external_id":item.external_id},headers=headers,timeout=60)
+        else:
+            response = httpx.post(url,json=item.model_dump(),headers=headers,timeout=60)
+        if response.status_code in (404,409,422):
+            raise HTTPException(response.status_code,response.json()["detail"])
+        response.raise_for_status()
+        return response.json()
+    except (httpx.HTTPError, ValueError, KeyError):
+        raise HTTPException(502,"Não foi possível atualizar. Consulte o protocolo novamente.")
+
+
 app.mount("/",StaticFiles(directory=Path(__file__).parent/"static",html=True))

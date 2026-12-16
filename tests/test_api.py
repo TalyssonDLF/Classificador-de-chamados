@@ -200,3 +200,38 @@ class ApiTest(unittest.TestCase):
             with patch("portal.server.time.time",return_value=2100000000):
                 self.assertEqual(portal.post("/send",json=payload,headers=headers).status_code,401)
         self.assertEqual(self.client.post("/api/portal",headers=self.key).status_code,403)
+
+    def test_conversation_lifecycle(self):
+        self.post()
+        path="/api/v1/conversation"
+        def read(key):
+            return self.client.get(path,headers=key,params={"external_id":"abc"})
+        def edit(version,state,**kw):
+            return self.client.patch("/api/tickets/1",headers=self.admin,
+                                     json=dict(level=0,version=version,state=state,**kw))
+        def answer(version,action,message=""):
+            return self.client.post(path,headers=self.key,json=dict(
+                external_id="abc",action=action,message=message,version=version))
+        self.assertEqual(read(self.product("Outro")).status_code,404)
+        self.assertEqual(edit(1,5).status_code,422)
+        self.assertEqual(edit(1,3,owner=1,followup="2027-01-05",reply="Qual aparelho?",
+                              note="OBS_INTERNA").status_code,200)
+        ticket=self.client.get("/api/queue",headers=self.admin).json()["tickets"][0]
+        self.assertEqual((ticket["owner"],ticket["followup"]),(1,"2027-01-05"))
+        response=read(self.key)
+        self.assertNotIn("OBS_INTERNA",response.text)
+        self.assertNotIn("admin@example.org",response.text)
+        self.assertEqual(response.json()["messages"][0]["body"],"Qual aparelho?")
+        self.assertEqual(answer(2,"reply","Celular").json()["state_id"],1)
+        self.assertEqual(answer(2,"reply","Celular").status_code,409)
+        self.assertEqual(edit(3,4).status_code,200)
+        self.assertEqual(edit(4,2,reply="Atualização aplicada").status_code,200)
+        self.assertEqual(answer(5,"confirm").json()["state_id"],5)
+        self.assertEqual(answer(6,"reopen","Voltou a falhar").json()["state_id"],1)
+        self.assertEqual(len(read(self.key).json()["messages"]),5)
+        self.assertEqual(edit(7,2,owner=123456).status_code,422)
+        self.assertEqual(edit(7,2).status_code,200)
+        self.assertEqual(edit(8,1).status_code,200)
+        ticket=self.client.get("/api/queue",headers=self.admin).json()["tickets"][0]
+        self.assertEqual(ticket["followup"],"")
+        self.assertEqual(ticket["owner"],1)

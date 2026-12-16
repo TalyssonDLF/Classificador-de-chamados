@@ -30,6 +30,18 @@ try:
             page.route("**/send",reply)
             page.click("button[type=submit]")
             page.wait_for_selector("text=Imediata")
+            def follow(route):
+                ticket=route.request.post_data_json
+                confirmed=ticket["action"]=="confirm"
+                route.fulfill(json=dict(external_id=ticket["external_id"],version=3,
+                    state_id=5 if confirmed else 2,state="Encerrados" if confirmed else "Resolvidos",
+                    priority="Imediata",messages=[dict(sender="team",created=1000,body="Atualização aplicada")]))
+            page.route("**/followup",follow)
+            page.click("#update")
+            page.wait_for_selector("text=Atualização aplicada")
+            page.once("dialog",lambda d:d.accept())
+            page.click("#confirm")
+            page.wait_for_selector("text=Encerrados")
             page.click("#next")
             assert page.input_value("input")==""
             page.close()

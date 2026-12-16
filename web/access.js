@@ -30,7 +30,7 @@ function pathsForBadge(i){
 function login(reason="",mode="login"){
   ++request;
   modal.close();
-  data=null;expanded=null;product=0;level=-1;page=0;query="";category=0;order=0;limit=25;
+  ownerFilter="all";data=null;expanded=null;product=0;level=-1;page=0;query="";category=0;order=0;limit=25;
   const setup=mode==="setup", joining=mode==="invite", creating=setup||joining;
   const title=setup?"Primeiro acesso":joining?"Ative seu acesso":"Boas-vindas";
   const intro=setup?"Crie a conta de administrador com a chave ADMIN_TOKEN do Render.":joining?"Use o e-mail do convite e escolha uma senha pessoal.":"Entre com seu e-mail e senha para abrir a fila.";

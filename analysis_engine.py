@@ -12,7 +12,7 @@ from classificador import CATEGORIAS, DADOS, carregar, prever, treinar
 
 MODEL = treinar(*carregar(DADOS / "treino.csv"))
 PRIORITIES = ["Imediata", "Próxima atualização", "Planejada", "Backlog"]
-STATES = ["Fila de triagem", "Em andamento", "Resolvidos"]
+STATES = ["Fila de triagem", "Em andamento", "Resolvidos", "Aguardando retorno", "Em validação", "Encerrados"]
 
 
 class Ticket(BaseModel):
