@@ -73,7 +73,7 @@ curl -i http://127.0.0.1:8000/api/v1/tickets \
 | kind | unknown, incident, improvement, cosmetic |
 | risk | none, security, data_loss, financial |
 
-A resposta contém id, priority, state e duplicate. HTTP 201 indica criação. Um reenvio idêntico retorna 200 com a decisão atual. Conteúdo diferente para o mesmo ID retorna 409 e preserva a versão anterior. Confira a chave em caso de 401 e corrija o corpo em caso de 422. Em falhas de rede ou erros 5xx, repita o mesmo evento com espera progressiva. O endpoint recebe novas ocorrências e não sincroniza edições nem devolve mudanças ao sistema de origem.
+A resposta contém id, priority, state e duplicate. HTTP 201 indica criação. Um reenvio idêntico retorna 200 com a decisão atual. Conteúdo diferente para o mesmo ID retorna 409 e preserva a versão anterior. Confira a chave em caso de 401 e corrija o corpo em caso de 422. Em falhas de rede ou erros 5xx, repita o mesmo evento com espera progressiva. Para acompanhar respostas e mudanças de etapa, consulte GET /api/v1/conversation no servidor de origem.
 
 ## Como a decisão funciona
 

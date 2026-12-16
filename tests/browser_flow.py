@@ -49,10 +49,18 @@ def exercise(browser, width):
     if width<980:
         page.click('.mobile')
     page.click('[data-action="nav:5"]')
-    page.locator('[data-lane="1"] .tile').first.click()
+    if width==1440:
+        ticket=page.locator('[data-lane="1"] .tile').filter(has_text="Sistema 1440").first
+        ticket.drag_to(page.locator('[data-lane="4"]'))
+        page.locator('[data-lane="4"] .tile').filter(has_text="Sistema 1440").first.click()
+    else:
+        page.locator('[data-lane="1"] .tile').first.click()
     page.fill('#review [name=reply]',"Ajuste disponível")
     page.click('#review .solve')
     page.wait_for_selector('[data-lane="2"] .tile')
+    public=httpx.get(base+"/api/v1/conversation",params={"external_id":"ABC"},
+                     headers={"Authorization":"Bearer "+token})
+    assert public.json()["messages"][-1]["body"]=="Ajuste disponível"
     resolved=page.locator('[data-lane="2"] .tile').first
     resolved.click()
     page.wait_for_selector('.bubble.team')
