@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portal de testes · Nexo</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/send.js"></script>
+</head>
+<body>
+<header><div><strong><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 9 15 1v9L1 18zM17 22l14-8v9l-14 8zM1 21l30-17v8L1 29z"/></svg>Nexo</strong><span>Portal de testes</span></div></header>
+<main>
+<section id="locked">
+<h1>Abrir portal de testes</h1>
+<p>Entre como administrador no Nexo. Em <b>Integrações</b>, escolha <b>Abrir portal de testes</b>.</p>
+<a class="primary" href="https://nexo-chamados-dlf.onrender.com/">Acessar Nexo →</a>
+</section>
+<form hidden>
+<h1>Novo chamado</h1>
+<p>O envio entra na fila real do Nexo como <b>Portal de testes</b>. Use dados fictícios.</p>
+<div class="examples"><small>Preencher exemplo</small>
+<div><button type="button">Sistema fora do ar</button><button type="button">Falha parcial</button><button type="button">Melhoria</button><button type="button">Ajuste visual</button></div></div>
+<label>Título<input required minlength="3" maxlength="140" name="title" placeholder="Resuma o que aconteceu"></label>
+<label>Descrição<textarea required minlength="5" maxlength="3000" name="description" rows="4" placeholder="Conte o que você tentou fazer, o que esperava e o que aconteceu."></textarea></label>
+<div class="row">
+<label>Tipo<select name="kind"><option value="unknown">Não sei</option><option value="incident">Falha</option><option value="improvement">Melhoria</option><option value="cosmetic">Ajuste visual</option></select></label>
+<label>Quem foi afetado?<select name="impact"><option value="unknown">Não sei</option><option value="one">Uma pessoa</option><option value="group">Um grupo</option><option value="all">Todos</option></select></label>
+<label>Impede o uso?<select name="blocked"><option value="">Não sei</option><option value="yes">Sim</option><option value="no">Não</option></select></label>
+<label>Existe alternativa?<select name="workaround"><option value="">Não sei</option><option value="yes">Sim</option><option value="no">Não</option></select></label>
+</div>
+<p id="error" role="alert"></p>
+<footer><button type="reset">Limpar</button><button class="primary" type="submit">Enviar chamado →</button></footer>
+</form>
+<section hidden id="receipt" role="status">
+<span class="check">✓</span><h1>Chamado recebido</h1>
+<p id="protocol"></p><div class="result"><small>Prioridade definida pelo Nexo</small><h2></h2><p id="state"></p></div>
+<footer><a href="https://nexo-chamados-dlf.onrender.com/" target="_blank" rel="noopener">Ver fila ↗</a><button class="primary" id="next">Enviar outro</button></footer>
+</section>
+</main></body></html>
