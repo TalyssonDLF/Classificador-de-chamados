@@ -1,6 +1,5 @@
 """API e painel de triagem de instância única."""
 import asyncio
-import hashlib
 import json
 import logging
 import os
@@ -18,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from storage import database
+from accounts import admin, current, digest, editor, router, team
 from analysis_engine import PRIORITIES, STATES, Ticket, analyze, generate
 
 WEB = Path(__file__).parent / "web"
@@ -83,6 +83,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Nexo", lifespan=lifespan, docs_url=None, redoc_url=None)
+app.include_router(router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -106,16 +107,7 @@ def token(authorization: Annotated[str | None, Header()] = None):
     return authorization[7:]
 
 
-def admin(key=Depends(token)):
-    if not secrets.compare_digest(key.encode(), os.environ["ADMIN_TOKEN"].encode()):
-        raise HTTPException(401, "Chave de acesso inválida.")
-
-
 private = [Depends(admin)]
-
-
-def digest(key):
-    return hashlib.sha256(key.encode()).hexdigest()
 
 
 class Product(BaseModel):
@@ -160,6 +152,15 @@ def save(db, pid, ticket, created=None):
                 duplicate=not cur.rowcount)
 
 
+@app.get("/api/v1/check")
+def check(key=Depends(token)):
+    with database() as db:
+        product = db.execute("SELECT name FROM products WHERE digest=?", (digest(key),)).fetchone()
+        if not product:
+            raise HTTPException(401, "Chave de integração inválida.")
+        return {"product":product["name"],"valid":True}
+
+
 @app.post("/api/v1/tickets", status_code=201)
 def ingest(ticket: Ticket, response: Response, key=Depends(token)):
     with database() as db:
@@ -168,12 +169,14 @@ def ingest(ticket: Ticket, response: Response, key=Depends(token)):
         if not product:
             raise HTTPException(401, "Chave de integração inválida.")
         result = save(db, product["id"], ticket)
+        db.execute("""INSERT INTO receipts VALUES(?,?) ON CONFLICT(ticket)
+                      DO UPDATE SET received=excluded.received""", (result["id"], int(time.time())))
         if result["duplicate"]:
             response.status_code = 200
         return result
 
 
-@app.post("/api/manual/{pid}", dependencies=private, status_code=201)
+@app.post("/api/manual/{pid}", dependencies=[Depends(editor)], status_code=201)
 def manual(pid: int, ticket: Ticket):
     with database() as db:
         if not db.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
@@ -181,12 +184,19 @@ def manual(pid: int, ticket: Ticket):
         return save(db, pid, ticket)
 
 
-@app.get("/api/queue", dependencies=private)
-def queue():
+@app.get("/api/queue")
+def queue(user=Depends(current)):
     with database() as db:
         db.begin()
         products = [dict(r) for r in db.execute("""SELECT id,name,digest IS NOT NULL AS active
                                                    FROM products ORDER BY id""")]
+        members = team(db) if user["role"]=="admin" else []
+        if user["role"]=="admin":
+            stats = {r["product"]:dict(r) for r in db.execute("""SELECT t.product,COUNT(*) AS total,
+                      MAX(r.received) AS latest FROM receipts r JOIN tickets t ON r.ticket=t.id
+                      GROUP BY t.product""")}
+            for product in products:
+                product.update(stats.get(product["id"], {"total":0,"latest":None}))
         tickets = []
         for row in db.execute("SELECT * FROM tickets ORDER BY level, created DESC, id DESC"):
             payload = json.loads(row["payload"])
@@ -194,10 +204,10 @@ def queue():
             tickets.append({k: row[k] for k in ("id","product","level","created","state","version","ai")}
                            | {k: payload[k] for k in ("external_id","title")}
                            | {k: analysis[k] for k in ("category","summary","uncertain")})
-    return dict(products=products, tickets=tickets, priorities=PRIORITIES, states=STATES, ai=enabled())
+    return dict(user=user, members=members, products=products, tickets=tickets, priorities=PRIORITIES, states=STATES, ai=enabled())
 
 
-@app.get("/api/tickets/{tid}", dependencies=private)
+@app.get("/api/tickets/{tid}", dependencies=[Depends(current)])
 def detail(tid: int):
     with database() as db:
         db.begin()
@@ -217,8 +227,8 @@ class Review(BaseModel):
     note: str = Field(default="", max_length=600)
 
 
-@app.patch("/api/tickets/{tid}", dependencies=private)
-def review(tid: int, change: Review):
+@app.patch("/api/tickets/{tid}")
+def review(tid: int, change: Review, user=Depends(editor)):
     with database() as db:
         db.begin(write=True)
         row = db.locked("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
@@ -230,7 +240,7 @@ def review(tid: int, change: Review):
             raise HTTPException(422, "Informe o motivo da alteração de prioridade.")
         db.execute("UPDATE tickets SET level=?,state=?,version=version+1 WHERE id=?",
                    (change.level, change.state, tid))
-        note = f"{PRIORITIES[change.level]} · {STATES[change.state]} — {change.note}".rstrip(" —")
+        note = f"{user['name']} ({user['email']}) · {PRIORITIES[change.level]} · {STATES[change.state]} — {change.note}".rstrip(" —")
         db.execute("INSERT INTO events(ticket,created,note) VALUES(?,?,?)", (tid, int(time.time()), note))
     return {"version": change.version+1}
 

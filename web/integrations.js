@@ -1,0 +1,47 @@
+"use strict";
+function integrations(){
+  const products=data.products;
+  const url=location.origin+"/api/v1/tickets";
+  const snippet=`curl -X POST '${url}' \\
+  -H "Authorization: Bearer $SOFTWARE_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"external_id":"INC-145","title":"Erro no checkout","description":"Ninguém consegue pagar.","impact":"all","blocked":true,"workaround":false}'`;
+  return `<div class="connections"><div>
+    <h2>Softwares conectados <small>· ${products.length}</small></h2>
+    ${products.map(p=>`<article class="connection"><div class="flex between"><h3>${logo(p)} ${esc(p.name)}</h3>
+    <span class="tag ${p.active?"live":""}">${p.active?"Chave ativa":"Sem chave"}</span></div>
+    <div class="connection-data"><div><small>Chamados via API</small><strong>${p.total}</strong></div>
+    <div><small>Último envio</small><strong title="${p.latest?date(p.latest):""}">${p.latest?age(p.latest):"Aguardando envio"}</strong></div></div>
+    <div class="flex">${p.active?button("check:"+p.id,"Testar chave"):""}
+    ${button("rotate:"+p.id,p.active?"Substituir":"Gerar chave")}
+    ${p.active?button("revoke:"+p.id,"Revogar","danger"):""}</div></article>`).join("")||
+    '<div class="box empty"><h3>Nenhuma conexão</h3><p>Adicione o primeiro software para gerar uma chave exclusiva.</p></div>'}
+    <small>Contagem desde a ativação do monitoramento. Lançamentos manuais e reenvios não aumentam o total.</small></div>
+    <div class="box guide"><h2>Receber chamados</h2>
+    <ol><li>Cadastre o software e guarde a chave no servidor de origem.</li>
+    <li>Use a chave como token Bearer e envie o chamado em JSON.</li>
+    <li>Confirme o último envio no painel.</li></ol>
+    <div class="flex between"><strong>POST</strong>${button("endpoint","Copiar URL","link")}</div>
+    <code id="endpoint">${esc(url)}</code>
+    <details><summary>Exemplo em cURL</summary><p>Defina SOFTWARE_KEY no servidor. Este exemplo cria um chamado real.</p>
+    <pre id="snippet">${esc(snippet)}</pre>${button("snippet","Copiar exemplo")}</details>
+    <details><summary>Campos e respostas</summary>
+    <p>Obrigatórios · external_id, title e description. Use um identificador único por software.</p>
+    <p>Opcionais · impact, blocked, workaround, kind e risk.</p>
+    <p>201 · Criado<br>200 · Já recebido<br>401 · Chave inválida<br>409 · ID em conflito<br>422 · Revise os campos</p>
+    <a href="/openapi.json" target="_blank" rel="noopener">Contrato OpenAPI</a></details>
+    <p>Resumos · ${data.ai?"IA configurada":"Processamento local"}</p></div></div>`;
+}
+function checkForm(id){
+  show("Testar conexão",`<form id="check" data-pid="${id}"><p>Verifique a chave de ${esc(findProduct(id).name)} sem criar um chamado. A chave não será salva.</p>
+  <label>Chave de integração<input name="token" type="password" required autocomplete="off"></label>
+  <div class="error"></div><button class="primary">Verificar chave</button></form>`);
+}
+async function verifyKey(form,payload){
+  const result=await fetch("/api/v1/check",{headers:{Authorization:"Bearer "+payload.token.trim()},credentials:"omit"});
+  form.reset();
+  if(!result.ok) throw Error("A chave não foi validada. Verifique se foi revogada ou substituída.");
+  const {product}=await result.json();
+  if(product!==findProduct(Number(form.dataset.pid)).name)throw Error("A chave pertence a outro software.");
+  show("Conexão verificada",`<p>O servidor reconheceu a chave de ${esc(product)}.</p>`);
+}

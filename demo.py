@@ -45,7 +45,7 @@ if __name__ == "__main__":
         os.environ.pop("DATABASE_URL", None)
         setup()
         seed()
-        url = "http://127.0.0.1:8030/#" + os.environ["ADMIN_TOKEN"]
+        url = "http://127.0.0.1:8030/#iniciar=" + os.environ["ADMIN_TOKEN"]
         print("Demonstração temporária", url, flush=True)
         Timer(2, webbrowser.open, args=[url]).start()
         uvicorn.run("app:app", host="127.0.0.1", port=8030)

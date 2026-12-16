@@ -185,3 +185,113 @@ header .sync:hover{background:var(--over);border-radius:8px}
   @keyframes arrive{from{opacity:0;transform:translateY(8px)}}
   @keyframes slide{from{transform:translateX(-100%)}}
 }
+
+/* Acesso */
+[hidden]{display:none!important}
+.gateway{display:grid;grid-template-columns:1.1fr 1fr;min-height:100svh;background:var(--paper)}
+.splash{background:radial-gradient(ellipse at 50% 46%,#1b4995 0%,#102c5c 48%,#091d40 95%);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;color:#fff;padding:clamp(28px,5vw,88px) 0}
+.splash .brand,.motto{padding:0 12%}
+.splash .brand svg{fill:#fff}
+.stream{width:100%;margin:0 auto;max-width:930px}
+.network{display:block;width:100%;height:auto}
+.network path.wire,.pulse{stroke-width:2;stroke-linecap:round;fill:none}
+.network path.wire{stroke:#608cd1;opacity:.56}
+.network .pulse{stroke-width:3;stroke-dasharray:11 89;stroke-dashoffset:-45}
+.core{transform-origin:center}
+.motto span{font-size:12px;color:#b1cffd;font-weight:650;letter-spacing:2px;text-transform:uppercase}
+.motto h2{margin-top:12px;font-size:clamp(28px,3vw,52px);letter-spacing:-.04em;line-height:1.14}
+.entry{position:relative;display:grid;align-content:center;justify-items:center;padding:92px 36px 55px}
+.entry>.flex{position:absolute;inset:30px 36px auto}
+.entry .brand{visibility:hidden;padding:0}
+#login{width:min(100%,390px);gap:20px;min-width:0}
+#login h1{font-size:32px;letter-spacing:-1.3px;margin-bottom:8px}
+#login input,#login .primary{height:49px;font-size:16px;border-radius:10px}
+#login .primary{justify-content:space-between;padding-inline:20px}
+.error:empty{display:none}
+.pass{position:relative}
+.pass input{padding-right:85px}
+.pass button{position:absolute;inset:0 14px 0 auto;font-size:13px;color:var(--accent);font-weight:650}
+details summary,.link,a{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px}
+details p{font-size:14px;padding-top:6px}
+.stack{display:grid;gap:14px}
+.account{line-height:1.4}
+.avatar{flex-shrink:0}
+.account small,.member p{font-weight:400}
+.danger{color:var(--red);font-size:14px}
+.helpbar,.launch{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;margin:22px 0}
+.helpbar{background:var(--tint);color:var(--ink);font-size:14px}
+.directory{background:var(--paper);border:1px solid var(--line);border-radius:12px}
+.member{display:grid;align-items:center;grid-template-columns:2fr 1fr 115px;gap:14px;padding:21px;font-size:14px;overflow-wrap:anywhere}
+.member+.member{border-top:1px solid var(--line)}
+.member .flex,.member .flex div,.connections>*{min-width:0}
+.member .avatar{height:40px;width:40px;font-size:16px}
+.connections{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;margin-top:30px}
+.connections h2{font-size:18px}
+.connection{margin-top:16px;padding:20px}
+.connection h3{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;font-size:17px}
+.connection .logo{width:30px;height:30px;border-radius:9px}
+.connection-data{display:grid;grid-template-columns:1fr 1fr;margin:19px 0;padding:15px 0;border-block:1px solid var(--line)}
+.connection-data strong{display:block;font-size:14px}
+.connection .flex{flex-wrap:wrap}
+.connection .danger{margin-left:auto}
+.tag{padding:4px 10px;font-size:12px;background:var(--quiet);color:var(--mute);font-weight:600;border-radius:20px;white-space:nowrap}
+.tag.live{background:#d9f8ed;color:#085844}
+[data-theme=dark] .tag.live{background:#123f39;color:#9bf1d4}
+.guide{margin:0;align-self:start}
+.guide ol{padding-left:19px;font-size:14px;color:var(--mute)}
+.guide li{padding:4px}
+.guide code,.guide pre{font-size:13px;margin:12px 0}
+.guide details{padding:13px 0;border-top:1px solid var(--line)}
+.launch{margin-top:32px;padding:clamp(20px,4vw,54px)}
+.launch p{margin-bottom:22px}
+.launch button{padding:24px 12px;font-size:15px;justify-content:flex-start}
+.launch svg{width:26px;height:26px;color:var(--accent);margin:0 8px}
+.tabs svg{width:16px;height:16px}
+.tabs button:nth-child(2) svg{color:var(--red)}
+.tabs button:nth-child(3) svg{color:var(--amber)}
+.tabs button:nth-child(4) svg{color:var(--blue)}
+.tabs button{gap:6px}
+.tabs{gap:clamp(12px,1.65vw,25px)}
+.card{border-left:4px solid var(--rail);border-radius:10px}
+.priority-0{--rail:#e44e5c}
+.priority-1{--rail:#e59a28}
+.priority-2{--rail:#4787ec}
+.priority-3{--rail:var(--field)}
+.card>svg{transition:transform .2s}
+.card h2{font-size:clamp(16px,1.45vw,19px)}
+nav button.active{box-shadow:inset 3px 0 var(--accent)}
+@media(max-width:1100px){.connections{grid-template-columns:1fr}.member{grid-template-columns:1fr auto}.member .flex{grid-column:1/-1}}
+@media(max-width:760px){
+  .gateway{display:block}
+  .splash{height:clamp(148px,26svh,232px);padding:0;justify-content:center}
+  .splash .brand{position:absolute;top:18px;left:22px;font-size:20px;padding:0;z-index:1}
+  .splash .brand svg{width:24px}
+  .motto,.entry .brand{display:none}
+  .entry{padding:30px 22px}
+  .entry>.flex{inset:-1px 20px auto auto;position:absolute;transform:translateY(calc(-1 * clamp(148px,26svh,232px) + 18px))}
+  .stream{width:min(100%,440px);transform:translateY(12px)}
+  #login{gap:14px}
+  #login h1{font-size:26px}
+  .connection,.guide,.member{padding:16px}
+  .connection .danger{margin-left:0}
+  .connection-data{gap:10px}
+  .launch .grid{grid-template-columns:1fr}
+  .launch button{padding:16px}
+  .helpbar{padding:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .pulse{animation:route 3.5s linear infinite}
+  .pulse.lane1{animation-delay:-1.5s}
+  .pulse.lane2{animation-delay:-2.6s}
+  .core{animation:breathe 5s ease-in-out infinite}
+  .gateway.granted .pulse{animation:route .48s linear infinite}
+  .gateway.granted .core{animation:connect .68s ease-in both}
+  .gateway.granted #login{animation:leave .5s ease-in both}
+  .gateway.granted .splash{animation:dim .35s .32s ease-in both}
+  #login,.welcome,.connection,.launch{animation:arrive .28s ease-out}
+  @keyframes route{from{stroke-dashoffset:12}to{stroke-dashoffset:-88}}
+  @keyframes breathe{50%{transform:scale(1.045)}}
+  @keyframes connect{35%{transform:scale(.91)}100%{transform:scale(5);opacity:.2}}
+  @keyframes leave{to{opacity:0;transform:translateY(-12px)}}
+  @keyframes dim{to{opacity:0}}
+}

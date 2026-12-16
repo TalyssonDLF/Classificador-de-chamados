@@ -31,7 +31,23 @@ Gere uma chave com `python -c "import secrets; print(secrets.token_urlsafe(40))"
 python -m uvicorn app:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Abra http://127.0.0.1:8000 e informe a chave administrativa. Em **Integrações**, cadastre cada software e copie a chave mostrada uma única vez. A aplicação guarda apenas o hash das chaves de integração. Substituir ou revogar uma chave invalida a anterior imediatamente. A chave administrativa dá acesso a todos os produtos e permanece no armazenamento da aba até sair ou encerrá-la.
+Abra http://127.0.0.1:8000. Na primeira visita, use ADMIN_TOKEN para criar o administrador com nome, e-mail e senha de no mínimo 12 caracteres. A chave deixa de servir para entrar ou cadastrar administradores após essa etapa. Guarde a senha do administrador em um gerenciador de senhas. Não há recuperação automática da conta principal.
+
+## Acessos
+
+Depois da configuração, o acesso é por e-mail e senha. Em Acessos, o administrador gera convites individuais para todos os softwares. Envie o link diretamente ao destinatário por um canal privado. O convite exige o e-mail cadastrado, expira em 24 horas e só funciona uma vez. Não há envio automático de e-mail.
+
+| Perfil | Permissões |
+| --- | --- |
+| Consulta | Visualizar chamados, filtros, resumos e histórico |
+| Triagem | Consulta, lançamento e revisão de chamados |
+| Administrador | Triagem, integrações, convites, mudança de perfil e suspensão |
+
+A alteração de perfil encerra sessões. A suspensão remove a senha e invalida convites. Use um novo link para reativar ou redefinir a senha de um membro. Sessões duram 12 horas e usam cookie HttpOnly com SameSite Strict. As senhas são derivadas com scrypt e salt individual. A limitação de tentativas é local ao processo. A API interna exige o cabeçalho X-Nexo com valor panel. Publique apenas por HTTPS.
+
+## Chaves dos softwares
+
+Use GET /api/v1/check com o token Bearer do software para confirmar a conexão sem enviar chamados. O monitoramento conta IDs únicos recebidos via API a partir desta atualização. Reenvios atualizam o horário.  Em **Integrações**, cadastre cada software e copie a chave mostrada uma única vez. A aplicação guarda apenas o hash das chaves de integração. Substituir ou revogar uma chave invalida a anterior imediatamente.
 
 ## Integração
 
@@ -79,7 +95,7 @@ Essa opção envia título, descrição e os campos de impacto ao serviço confi
 
 ## Limites operacionais
 
-Esta versão atende um piloto interno com administrador único. Para acesso em rede, coloque o serviço atrás de HTTPS com controle de acesso, limite de requisições e de tamanho do corpo. Faça backups consistentes do SQLite e teste a restauração. Não use disco efêmero. A fila carrega todos os resumos no navegador e exibe 25 por vez. Para volumes maiores, valide carga e adote paginação no servidor. Para uma equipe com auditoria por pessoa, implemente contas individuais antes do uso compartilhado. Não há notificações externas de plantão.
+Esta versão atende uma equipe com um único administrador. Para acesso em rede, coloque o serviço atrás de HTTPS com controle de acesso, limite de requisições e de tamanho do corpo. Faça backups consistentes do SQLite e teste a restauração. Não use disco efêmero. A fila carrega todos os resumos no navegador e exibe 25 por vez. Para volumes maiores, valide carga e adote paginação no servidor. Não há notificações externas de plantão.
 
 ## Verificação
 

@@ -5,6 +5,7 @@ const esc = value => String(value).replace(/[&<>"']/g, c =>
   ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
 
 const paths = {
+  people:"M15 21v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a4 4 0 0 1 0 7 M18 14q4 1 4 7",
   sun:"M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5",
   moon:"M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z",
   refresh:"M3 10a9 9 0 0 1 15-4l2 2 M20 3v5h-5 M21 14a9 9 0 0 1-15 4l-2-2 M4 21v-5h5",
@@ -53,30 +54,17 @@ const risk={none:"Nenhum informado",security:"Segurança",data_loss:"Perda de da
 const kind={unknown:"Não informado",incident:"Falha",improvement:"Melhoria",cosmetic:"Visual"};
 const yes = v=>v==null?"Não informado":v?"Sim":"Não";
 const findProduct = id => data.products.find(p=>p.id===id);
-if(location.hash.length>1){
-  sessionStorage.keyNexo=location.hash.slice(1);
-  history.replaceState(null,"","/");
-}
 function message(s){
   clearTimeout(timer);
   $("#toast").textContent=s;
   timer=setTimeout(()=>$("#toast").textContent="",4500);
 }
-function login(reason=""){
-  modal.close();
-  data=null;
-  sessionStorage.removeItem("keyNexo");
-  app.innerHTML=`<form class="login" id="login"><div class="flex between">${brand}${themeSwitch()}</div>
-    <h1>Central de chamados</h1><p>Entre para revisar e priorizar os chamados dos seus softwares.</p>
-    <label>Chave do painel<input type="password" name="key" required autocomplete="current-password"></label>
-    <p class="error">${esc(reason)}</p><button class="primary">Entrar</button></form>`;
-}
 async function api(url,method="GET",body){
-  const r=await fetch("/api/"+url,{method,headers:{Authorization:"Bearer "+sessionStorage.keyNexo,
+  const r=await fetch("/api/"+url,{method,headers:{"X-Nexo":"panel",
     "Content-Type":"application/json"},body:JSON.stringify(body)});
   const result=await r.json();
   if(!r.ok){
-    if(r.status===401) login(result.detail);
+    if(r.status===401 && data) login(result.detail);
     throw Error(result.detail||"Não foi possível concluir a operação.");
   }
   return result;
@@ -84,7 +72,7 @@ async function api(url,method="GET",body){
 async function reload(background=false){
   const id=++request;
   const fresh=await api("queue");
-  if(id!==request || !sessionStorage.keyNexo) return;
+  if(id!==request || !data) return;
   if(background && (expanded || modal.open || $("aside.open") || document.activeElement.matches("input,select,textarea,button"))) return;
   if(background && JSON.stringify(data)===JSON.stringify(fresh)) return;
   data=fresh;
@@ -96,46 +84,57 @@ function navigate(target,pid=0){
   window.scrollTo(0,0);
 }
 function render(){
-  const screens=[...data.states,"Integrações"];
+  const isAdmin=data.user.role==="admin", write=data.user.role!=="viewer";
+  const screens=isAdmin?[...data.states,"Integrações","Acessos"]:[...data.states];
+  if(!screens[page]) page=0;
   const nav=screens.map((name,i)=>button("nav:"+i,
-    icon(["inbox","progress","check","plug"][i])+name+
-    (i===3?"":`<span class="count">${data.tickets.filter(t=>t.state===i).length}</span>`),page===i?"active":"")).join("");
+    icon(["inbox","progress","check","plug","people"][i])+name+
+    (i>=3?"":`<span class="count">${data.tickets.filter(t=>t.state===i).length}</span>`),page===i?"active":"")).join("");
   const products=data.products.map(p=>button("product:"+p.id,logo(p)+
-    `<span class="trunc">${esc(p.name)}</span><span class="count">${data.tickets.filter(t=>t.product===p.id && t.state===(page===3?0:page)).length}</span>`,
+    `<span class="trunc">${esc(p.name)}</span><span class="count">${data.tickets.filter(t=>t.product===p.id && t.state===(page>=3?0:page)).length}</span>`,
     "product "+(product===p.id?"active":""))).join("");
   app.innerHTML=`<aside>${brand}<div class="caption">Atendimento</div><nav>${nav}</nav>
     <hr><div class="caption">Softwares</div>${products}
-    ${button("add",icon("plus")+"Adicionar software","product")}
-    <div class="bottom"><div class="account"><span class="avatar">AD</span>Administrador
+    ${isAdmin?button("add",icon("plus")+"Adicionar software","product"):""}
+    <div class="bottom"><div class="account"><span class="avatar">${esc(data.user.name[0].toUpperCase())}</span><div class="trunc">${esc(data.user.name)}<br><small>${profiles[data.user.role]}</small></div>
     <button aria-label="Sair" title="Sair" data-action="exit">${icon("exit")}</button></div></div></aside>
     <main><header><button class="mobile" aria-label="Menu" data-action="menu">${icon("menu")}</button>
     <span class="hide">Atendimento</span><span class="hide">${icon("right")}</span>
     <strong>${screens[page]}</strong>
     <button class="sync" aria-label="Atualizar fila" data-action="refresh">${icon("refresh")}<span class="hide">Atualizar fila</span></button>${themeSwitch()}</header>
     <section><div class="flex between"><div><h1>${product?esc(findProduct(product).name):screens[page]}</h1>
-    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Gerencie o acesso de cada software à API."][page]}</p></div>
-    ${page===3 || !data.products.length?button("add",icon("plus")+"Novo software","primary"):button("new",icon("plus")+"Novo chamado","primary")}</div>
-    ${page===3?integrations():`<div class="tabs"></div><div class="tools">
+    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Conecte softwares e acompanhe os envios pela API.","Convide pessoas e controle as permissões da equipe."][page]}</p></div>
+    ${page===4?button("invite",icon("plus")+"Convidar","primary"):!write || (!isAdmin&&!data.products.length)?"":page===3 || !data.products.length?button("add",icon("plus")+"Novo software","primary"):button("new",icon("plus")+"Novo chamado","primary")}</div>
+    ${page===4?people():page===3?integrations():`<div class="tabs"></div><div class="tools">
     <label class="search">${icon("search")}<input id="search" type="search" aria-label="Buscar chamados" placeholder="Buscar por título, resumo ou ID" value="${esc(query)}"><kbd>/</kbd></label>
     <label>${icon("filter")}<select id="category" aria-label="Categoria">${options(categories,category)}</select></label>
     <label>${icon("sort")}<select id="order" aria-label="Ordenação">${options(["Prioridade","Mais recentes","Mais antigos"],order)}</select></label>
     </div><div id="cards"></div>`}</section></main>`;
-  if(page!==3) cards();
+  if(page<3) cards();
 }
 const clean = str=>str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function cards(){
   const matches=data.tickets.filter(t=>t.state===page && (!product||product===t.product) &&
     (!category||t.category===categories[category]) &&
     clean([t.title,t.summary,"#"+t.external_id,findProduct(t.product).name].join(" ")).includes(clean(query.trim())));
+  if(!data.products.length){
+    $(".tools").hidden=true;
+    $(".tabs").hidden=true;
+    $("#cards").innerHTML=data.user.role==="admin"?`<div class="launch box"><h2>Configure sua central</h2>
+      <p>Comece conectando um software ou convidando alguém da equipe.</p>
+      <div class="grid">${button("add",icon("plug")+"Cadastrar software","secondary")}${button("invite",icon("people")+"Convidar pessoa","secondary")}</div></div>`:
+      '<div class="box empty">Aguardando o administrador cadastrar o primeiro software.</div>';
+    return;
+  }
   $(".tabs").innerHTML=["Todos",...data.priorities].map((name,i)=>button("level:"+(i-1),
-    name+`<span>${i?matches.filter(t=>t.level===i-1).length:matches.length}</span>`,level===i-1?"active":"")).join("");
+    (i?icon("p"+(i-1)):"")+name+`<span>${i?matches.filter(t=>t.level===i-1).length:matches.length}</span>`,level===i-1?"active":"")).join("");
   const visible=matches.filter(t=>level<0||t.level===level);
   if(order) visible.sort((a,b)=>(order===1?1:-1)*(b.created-a.created));
   $("#cards").innerHTML=visible.slice(0,limit).map(t=>{
     const p=findProduct(t.product),open=expanded?.id===t.id;
     return `<article class="priority-${t.level}"><button class="card" data-action="ticket:${t.id}" aria-expanded="${open}">
       <span class="meta">${logo(p)}<b class="trunc">${esc(p.name)}</b>
-      <span class="trunc">#${esc(t.external_id)}</span>·<time title="${date(t.created)}">${age(t.created)}</time>
+      <span class="trunc">#${esc(t.external_id)}</span><span class="hide">· ${esc(t.category)}</span> ·<time title="${date(t.created)}">${age(t.created)}</time>
       <span class="pill p${t.level}">${icon("p"+t.level)}${data.priorities[t.level]}</span></span>
       <h2>${esc(t.title)}</h2><p>${esc(t.summary)}</p>${icon("down")}</button>
       ${open?details(t):""}</article>`;
@@ -154,32 +153,12 @@ function details(t){
     <p>Categoria sugerida · ${esc(a.category)}${a.uncertain?" (revisar)":""}<br>
     Tipo · ${kind[x.kind]} &nbsp; Alcance · ${impact[x.impact]} &nbsp; Bloqueio · ${yes(x.blocked)}<br>
     Alternativa · ${yes(x.workaround)} &nbsp; Risco · ${risk[x.risk]}</p>
-    <form id="review"><div class="grid"><label>Prioridade<select name="level">${options(data.priorities,t.level)}</select></label>
+    ${data.user.role!=="viewer"?`<form id="review"><div class="grid"><label>Prioridade<select name="level">${options(data.priorities,t.level)}</select></label>
     <label>Situação<select name="state">${options(data.states,t.state)}</select></label></div>
     <label>Nota de revisão<textarea maxlength="600" name="note" placeholder="Obrigatória ao alterar a prioridade"></textarea></label>
-    <div><button class="primary">Salvar revisão</button></div></form>
+    <div><button class="primary">Salvar revisão</button></div></form>`:""}
     ${events.length?"<hr><h3>Histórico</h3>":""}
     ${events.map(e=>`<p><small>${date(e.created)}</small><br>${esc(e.note)}</p>`).join("")}</div>`;
-}
-function integrations(){
-  return `<div class="box"><h3>Receber chamados</h3><p>Envie um POST com JSON e a chave exclusiva do software.</p>
-    <pre>POST ${esc(location.origin)}/api/v1/tickets
-Authorization: Bearer SUA_CHAVE
-Content-Type: application/json
-
-{
-  "external_id": "1234",
-  "title": "Erro ao entrar",
-  "description": "O login falha em todas as unidades.",
-  "impact": "all",
-  "blocked": true,
-  "workaround": false
-}</pre>
-    <p>Resumo · ${data.ai?"IA configurada com processamento local de reserva":"Extração local, sem envio externo"}</p></div>
-    ${data.products.map(p=>`<div class="box flex between"><div class="flex">${logo(p)}<h3>${esc(p.name)}</h3>
-    <small>${p.active?"Chave ativa":"Sem chave"}</small></div>
-    <div class="flex">${p.active?button("revoke:"+p.id,"Revogar"):""}
-    ${button("rotate:"+p.id,p.active?"Substituir chave":"Gerar chave")}</div></div>`).join("")}`;
 }
 function show(title,content){
   modal.innerHTML=`<div class="flex between"><h2>${title}</h2><button data-action="close" aria-label="Fechar">${icon("close")}</button></div>${content}`;
@@ -203,14 +182,36 @@ function createForm(){
 async function action(value){
   const [cmd,raw]=value.split(":"),id=Number(raw);
   switch(cmd){
-    case "exit": ++request;login();break;
+    case "exit": await api("auth/logout","POST");login();break;
+    case "reveal":{
+      const field=$(".pass input");
+      field.type=field.type==="password"?"text":"password";
+      $(".pass button").textContent=field.type==="password"?"Mostrar":"Ocultar";
+      break;
+    }
+    case "back": inviteCode=setupCode="";login();break;
+    case "invite":inviteForm();break;
+    case "manage":manage(id);break;
+    case "disable":case "reset":case "viewer":case "editor":{
+      if(!confirm("Confirmar alteração de acesso para "+data.members.find(u=>u.id===id).email+"?"))return;
+      const result=await api("accounts/"+id+"/"+cmd,"POST");
+      if(result.code)invitation(result.code);else modal.close();
+      await reload();break;
+    }
+    case "check":checkForm(id);break;
+    case "snippet":case "endpoint":{
+      const el=$("#"+cmd);
+      try{await navigator.clipboard.writeText(el.textContent);message("Copiado");}
+      catch{window.getSelection().selectAllChildren(el);}
+      break;
+    }
     case "menu":
       $("aside").classList.toggle("open");
       if($(".shade")) $(".shade").remove();
       else app.insertAdjacentHTML("beforeend",'<div class="shade" data-action="menu"></div>');
       break;
     case "nav": navigate(id);break;
-    case "product": navigate(page===3?0:page,product===id?0:id);break;
+    case "product": navigate(page>=3?0:page,product===id?0:id);break;
     case "level": level=id;expanded=null;limit=25;cards();break;
     case "clear": navigate(page);break;
     case "more": limit+=25;cards();break;
@@ -227,7 +228,7 @@ async function action(value){
         expanded=null;await reload();message("Chamado atualizado. Abra novamente.");break;
       }
       expanded=detail?{id,...detail}:null;
-      if(page!==3){
+      if(page<3){
         cards();
         const card=$( `[data-action="ticket:${id}"]`);
         card?.focus({preventScroll:true});
@@ -276,7 +277,9 @@ document.addEventListener("submit",async event=>{
   const payload=Object.fromEntries(new FormData(form));
   submit.disabled=true;
   try{
-    if(form.id==="login") sessionStorage.keyNexo=payload.key.trim();
+    if(form.id==="login")return await authenticate(form,payload,submit);
+    if(form.id==="check")return await verifyKey(form,payload);
+    if(form.id==="invite")invitation((await api("accounts","POST",payload)).code);
     if(form.id==="add"){
       const result=await api("products","POST",payload);
       showKey(result.key);
@@ -300,8 +303,15 @@ document.addEventListener("submit",async event=>{
     else message(e.message);
   }finally{submit.disabled=false;}
 });
-if(sessionStorage.keyNexo) reload().catch(e=>login(e.message));
-else login();
+async function start(){
+  try{
+    if(inviteCode)return login("","invite");
+    const status=await api("auth/status");
+    if(status.setup)return login("","setup");
+    data=await api("queue");render();
+  }catch(e){login(e.message==="Entre para acessar o painel."?"":e.message);}
+}
+start();
 setInterval(()=>{
   if(data && !document.hidden && !expanded && !modal.open && !$("aside.open"))
     reload(true).catch(()=>message("Não foi possível atualizar a fila"));

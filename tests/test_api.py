@@ -15,12 +15,17 @@ class ApiTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        from accounts import attempts
+        attempts.clear()
         env = patch.dict(os.environ, DB_PATH=tmp.name+"/db", DATABASE_URL="", ADMIN_TOKEN="test"*10,
                          AI_BASE_URL="", AI_MODEL="")
         env.start()
         self.addCleanup(env.stop)
         self.client = self.enterContext(TestClient(app))
-        self.admin = {"Authorization": "Bearer "+"test"*10}
+        self.admin = {"X-Nexo":"panel"}
+        response = self.client.post("/api/auth/activate", headers=self.admin, json=dict(
+            code="test"*10, name="Admin", email="admin@example.org", password="Senha teste 12345"))
+        self.assertEqual(response.status_code, 200)
         self.key = self.product("Sistema A")
         self.payload = dict(title="Falha no login", description="Ninguém consegue entrar.",
                             external_id="abc", impact="all", blocked=True)
@@ -35,10 +40,10 @@ class ApiTest(unittest.TestCase):
                                 json=self.payload | changes)
 
     def test_auth(self):
-        self.assertEqual(self.post(self.admin).status_code, 401)
+        self.assertEqual(self.post({"Authorization":"Bearer "+"test"*10}).status_code, 401)
         for url in ("/api/queue", "/api/tickets/1"):
-            self.assertEqual(self.client.get(url, headers=self.key).status_code, 401)
-        self.assertEqual(self.client.get("/api/queue").status_code, 401)
+            self.assertEqual(self.client.get(url, headers=self.key).status_code, 403)
+        self.assertEqual(self.client.get("/api/queue").status_code, 403)
         self.assertEqual(self.client.get("/").status_code, 200)
 
     def test_validation(self):
@@ -124,3 +129,54 @@ class ApiTest(unittest.TestCase):
         detail = self.client.get("/api/tickets/1", headers=self.admin).json()
         self.assertEqual(detail["ai"], "failed")
         self.assertEqual(detail["analysis"]["summary"], self.payload["description"])
+
+    def test_invitation_and_revocation(self):
+        h = self.admin
+        c = self.client
+        user = dict(name="Pessoa",email="user@example.org",role="viewer")
+        invite = c.post("/api/accounts",headers=h,json=user).json()
+        credentials = dict(email=user["email"],password="teste seguro 4321")
+        payload = dict(**credentials,code=invite["code"])
+        self.post()
+        admin_cookie=c.cookies.get("nexo_session")
+        self.assertEqual(c.post("/api/auth/activate",headers=h,json=payload).status_code,200)
+        self.assertEqual(c.post("/api/auth/activate",headers=h,json=payload).status_code,400)
+        session=c.cookies.get("nexo_session")
+        self.assertEqual(c.get("/api/queue",headers=h).json()["members"],[])
+        self.assertEqual(c.get("/api/tickets/1",headers=h).status_code,200)
+        for path,body in [("products",{"name":"Novo"}),("accounts",user),("manual/1",self.payload)]:
+            self.assertEqual(c.post("/api/"+path,headers=h,json=body).status_code,403)
+        change=dict(level=0,state=1,version=1)
+        self.assertEqual(c.patch("/api/tickets/1",headers=h,json=change).status_code,403)
+        def manage(operation):
+            c.cookies.clear()
+            c.cookies.set("nexo_session",admin_cookie)
+            result=c.post(f"/api/accounts/{invite['id']}/{operation}",headers=h)
+            self.assertEqual(result.status_code,200)
+            c.cookies.clear()
+        manage("editor")
+        c.cookies.set("nexo_session",session)
+        self.assertEqual(c.get("/api/queue",headers=h).status_code,401)
+        c.cookies.clear()
+        self.assertEqual(c.post("/api/auth/login",headers=h,json=credentials).status_code,200)
+        self.assertEqual(c.patch("/api/tickets/1",headers=h,json=change).status_code,200)
+        self.assertIn(user["email"],c.get("/api/tickets/1",headers=h).json()["events"][0]["note"])
+        self.assertEqual(c.post("/api/accounts",headers=h,json=user).status_code,403)
+        manage("disable")
+        self.assertEqual(c.post("/api/auth/login",headers=h,json=credentials).status_code,401)
+
+    def test_bootstrap_and_logout(self):
+        h=self.admin
+        self.assertFalse(self.client.get("/api/auth/status").json()["setup"])
+        self.assertEqual(self.client.post("/api/auth/activate",headers=h,json=dict(
+            name="Admin B",code="test"*10,email="b@example.org",password="Senha teste 12345")).status_code,400)
+        self.assertEqual(self.client.post("/api/auth/logout",headers=h).status_code,200)
+        self.assertEqual(self.client.get("/api/queue",headers=h).status_code,401)
+        self.assertEqual(self.client.get("/api/queue",headers={"Authorization":"Bearer "+"test"*10}).status_code,401)
+
+    def test_check_no_side_effects(self):
+        self.assertEqual(self.client.get("/api/v1/check",headers=self.key).json()["product"],"Sistema A")
+        self.assertEqual(self.client.get("/api/queue",headers=self.admin).json()["tickets"],[])
+        self.post()
+        self.post()
+        self.assertEqual(self.client.get("/api/queue",headers=self.admin).json()["products"][0]["total"],1)

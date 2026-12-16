@@ -41,6 +41,15 @@ class Store:
         self.execute(f"""CREATE TABLE IF NOT EXISTS events(
           id {identity} PRIMARY KEY, ticket INTEGER REFERENCES tickets(id), created BIGINT, note TEXT)""")
 
+        self.execute(f"""CREATE TABLE IF NOT EXISTS accounts(
+          id {identity} PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
+          role TEXT NOT NULL, enabled INTEGER NOT NULL, secret TEXT, invitation TEXT UNIQUE,
+          deadline BIGINT)""")
+        self.execute("CREATE UNIQUE INDEX IF NOT EXISTS sole_admin ON accounts(role) WHERE role='admin'")
+        self.execute("""CREATE TABLE IF NOT EXISTS sessions(
+          digest TEXT PRIMARY KEY, account_id INTEGER REFERENCES accounts(id), expires BIGINT NOT NULL)""")
+        self.execute("""CREATE TABLE IF NOT EXISTS receipts(
+          ticket INTEGER PRIMARY KEY REFERENCES tickets(id), received BIGINT NOT NULL)""")
 
 @contextmanager
 def database():
