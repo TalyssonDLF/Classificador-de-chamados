@@ -156,6 +156,11 @@ function details(t){
     <p>Categoria sugerida · ${esc(a.category)}${a.uncertain?" (revisar)":""}<br>
     Tipo · ${kind[x.kind]} &nbsp; Alcance · ${impact[x.impact]} &nbsp; Bloqueio · ${yes(x.blocked)}<br>
     Alternativa · ${yes(x.workaround)} &nbsp; Risco · ${risk[x.risk]}</p>
+    <section class="related-tickets" aria-label="Chamados semelhantes">
+      <div class="flex between"><h3>Ocorrências semelhantes</h3>
+      ${button("similar:"+t.id,"Buscar semelhantes","secondary")}</div>
+      <div id="related-results" aria-live="polite"><small>Compare com chamados anteriores para acelerar o diagnóstico.</small></div>
+    </section>
     ${conversationView(expanded.messages)}
     ${canEdit()?reviewForm(t):""}
     ${events.length?"<hr><h3>Histórico</h3>":""}
@@ -228,6 +233,22 @@ async function action(value){
       break;
     }
     case "step":quickStep(id);break;
+    case "similar":{
+      const slot=$("#related-results");
+      if(!slot)return;
+      slot.textContent="Buscando ocorrências...";
+      try{
+        const result=await api("tickets/"+id+"/similar");
+        if(!slot.isConnected)return;
+        slot.innerHTML=result.similar.length
+          ? result.similar.map(item=>`<div class="related-item">
+              <strong>#${item.id} · ${esc(item.title)}</strong>
+              <small>${esc(item.state)} · Similaridade ${Math.round(item.score*100)}%</small>
+            </div>`).join("")
+          : "<p>Nenhuma ocorrência semelhante encontrada entre os chamados recentes.</p>";
+      }catch(error){if(slot.isConnected)slot.textContent=error.message;}
+      break;
+    }
     case "ticket":{
       if(page===BOARD)return openSheet(id);
       const detail=expanded?.id===id?null:await api("tickets/"+id);
