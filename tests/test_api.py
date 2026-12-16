@@ -130,6 +130,23 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(detail["ai"], "failed")
         self.assertEqual(detail["analysis"]["summary"], self.payload["description"])
 
+    @patch.dict(os.environ, AI_MODEL="fake", AI_BASE_URL="https://example.invalid/v1")
+    def test_expired_ai_attempt_cannot_overwrite_newer_result(self):
+        self.post()
+        def supersede(ticket):
+            with database() as db:
+                db.execute("UPDATE tickets SET retry_at=retry_at+1 WHERE id=1")
+            return type("ReadingResult", (), {"model_dump": lambda self: {
+                "summary": "Resposta antiga", "explanation": "Não deve ser gravada."}})()
+
+        with patch("app.generate", side_effect=supersede):
+            self.assertTrue(process_one())
+        with database() as db:
+            row = db.execute("SELECT ai,attempts,analysis FROM tickets WHERE id=1").fetchone()
+        self.assertEqual(row["ai"], "pending")
+        self.assertEqual(row["attempts"], 0)
+        self.assertNotIn("Resposta antiga", row["analysis"])
+
     def test_invitation_and_revocation(self):
         h = self.admin
         c = self.client
