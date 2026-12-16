@@ -1,0 +1,293 @@
+"use strict";
+const $ = selector => document.querySelector(selector);
+const app = $("#app"), modal = $("#modal");
+const esc = value => String(value).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
+
+const paths = {
+  inbox:"M3 14l3-9h12l3 9v6H3z M3 14h5l2 3h4l2-3h5",
+  progress:"M12 3a9 9 0 1 1-9 9 M4 8l1-2 M8 4l1-.5 M12 8v5l3 2",
+  check:"M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9 M8 12l3 3 5-6",
+  plug:"M14 8l-7 7 3 3a4 4 0 0 0 6-1l3-4z M16 10l4-4 M12 7l4-4 M9 17l-5 5",
+  plus:"M5 12h14 M12 5v14",close:"M6 6l12 12 M18 6L6 18",menu:"M3 6h18 M3 12h18 M3 18h18",
+  search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6",
+  sort:"M7 20V4L3 8 M7 4l4 4 M17 4v16l4-4 M17 20l-4-4",
+  filter:"M3 6h18 M6 12h12 M9 18h6",down:"M6 9l6 6 6-6",right:"M10 7l5 5-5 5",
+  exit:"M10 4H4v16h6 M10 12h11l-4-4 M21 12l-4 4",
+  p0:"M5 12l7-7 7 7 M5 19l7-7 7 7",p1:"M5 16l7-8 7 8",
+  p2:"M5 9h14 M5 15h14",p3:"M5 8l7 8 7-8",
+  atlas:"M3 19L12 4l9 15h-5l-4-7-4 7z",
+  orbit:"M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M3 20L21 4",
+  vertice:"M3 5l9 15 9-15 M9 5l3 5 3-5"
+};
+const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+const brand = `<div class="brand"><svg viewBox="0 0 32 32" fill="#5549d7" aria-hidden="true"><path d="M1 9 15 1v9L1 18zM17 22l14-8v9l-14 8zM1 21l30-17v8L1 29z"/></svg>Nexo</div>`;
+const logos = {"Atlas Pay":"atlas", Orbit:"orbit","Vértice ERP":"vertice"};
+function logo(p){
+  const symbol = Object.hasOwn(logos,p.name) ? icon(logos[p.name]) : esc(p.name[0].toUpperCase());
+  return `<span class="logo l${p.id%5}">${symbol}</span>`;
+}
+const date = seconds => new Date(seconds*1000).toLocaleString("pt-BR");
+function age(seconds){
+  const mins = Math.floor((Date.now()/1000-seconds)/60);
+  if(mins<1) return "Agora";
+  if(mins<60) return `há ${mins} min`;
+  if(mins<1440) return `há ${Math.floor(mins/60)} h`;
+  return `há ${Math.floor(mins/1440)} d`;
+}
+const options = (labels,current) => labels.map((name,i) =>
+  `<option value="${i}" ${i===current?"selected":""}>${esc(name)}</option>`).join("");
+const button = (action,label,css="secondary") => `<button type="button" class="${css}" data-action="${action}">${label}</button>`;
+let data, page=0, product=0, level=-1, query="", category=0, order=0, limit=25;
+let expanded=null, timer, request=0;
+const categories=["Categorias","Acesso","Cobrança","Erro","Solicitação"];
+const impact={unknown:"Não informado",one:"Uma pessoa",group:"Um grupo",all:"Todos"};
+const risk={none:"Nenhum informado",security:"Segurança",data_loss:"Perda de dados",financial:"Financeiro"};
+const kind={unknown:"Não informado",incident:"Falha",improvement:"Melhoria",cosmetic:"Visual"};
+const yes = v=>v==null?"Não informado":v?"Sim":"Não";
+const findProduct = id => data.products.find(p=>p.id===id);
+if(location.hash.length>1){
+  sessionStorage.keyNexo=location.hash.slice(1);
+  history.replaceState(null,"","/");
+}
+function message(s){
+  clearTimeout(timer);
+  $("#toast").textContent=s;
+  timer=setTimeout(()=>$("#toast").textContent="",4500);
+}
+function login(reason=""){
+  modal.close();
+  data=null;
+  sessionStorage.removeItem("keyNexo");
+  app.innerHTML=`<form class="login" id="login">${brand}<h2>Acesse a triagem</h2>
+    <label>Chave do painel<input type="password" name="key" required autocomplete="current-password"></label>
+    <p class="error">${esc(reason)}</p><button class="primary">Entrar</button></form>`;
+}
+async function api(url,method="GET",body){
+  const r=await fetch("/api/"+url,{method,headers:{Authorization:"Bearer "+sessionStorage.keyNexo,
+    "Content-Type":"application/json"},body:JSON.stringify(body)});
+  const result=await r.json();
+  if(!r.ok){
+    if(r.status===401) login(result.detail);
+    throw Error(result.detail||"Não foi possível concluir a operação.");
+  }
+  return result;
+}
+async function reload(background=false){
+  const id=++request;
+  const fresh=await api("queue");
+  if(id!==request || !sessionStorage.keyNexo) return;
+  if(background && (expanded || modal.open || $("aside.open") || document.activeElement.matches("input,select,textarea,button"))) return;
+  data=fresh;
+  render();
+}
+function navigate(target,pid=0){
+  page=target;product=pid;level=-1;query="";category=0;order=0;limit=25;expanded=null;
+  render();
+  window.scrollTo(0,0);
+}
+function render(){
+  const screens=[...data.states,"Integrações"];
+  const nav=screens.map((name,i)=>button("nav:"+i,
+    icon(["inbox","progress","check","plug"][i])+name+
+    (i===3?"":`<span class="count">${data.tickets.filter(t=>t.state===i).length}</span>`),page===i?"active":"")).join("");
+  const products=data.products.map(p=>button("product:"+p.id,logo(p)+
+    `<span class="trunc">${esc(p.name)}</span><span class="count">${data.tickets.filter(t=>t.product===p.id && t.state===(page===3?0:page)).length}</span>`,
+    "product "+(product===p.id?"active":""))).join("");
+  app.innerHTML=`<aside>${brand}<div class="caption">Atendimento</div><nav>${nav}</nav>
+    <hr><div class="caption">Softwares</div>${products}
+    ${button("add",icon("plus")+"Adicionar software","product")}
+    <div class="bottom"><div class="account"><span class="avatar">AD</span>Administrador
+    <button aria-label="Sair" title="Sair" data-action="exit">${icon("exit")}</button></div></div></aside>
+    <main><header><button class="mobile" aria-label="Menu" data-action="menu">${icon("menu")}</button>
+    <span class="hide">Atendimento</span><span class="hide">${icon("right")}</span>
+    <strong>${screens[page]}</strong>
+    <button class="sync" data-action="refresh"><span class="dot"></span>Atualizar fila</button></header>
+    <section><div class="flex between"><div><h1>${product?esc(findProduct(product).name):screens[page]}</h1>
+    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Gerencie o acesso de cada software à API."][page]}</p></div>
+    ${page===3 || !data.products.length?button("add",icon("plus")+"Novo software","primary"):button("new",icon("plus")+"Novo chamado","primary")}</div>
+    ${page===3?integrations():`<div class="tabs"></div><div class="tools">
+    <label class="search">${icon("search")}<input id="search" type="search" aria-label="Buscar chamados" placeholder="Buscar por título, resumo ou ID" value="${esc(query)}"><kbd>/</kbd></label>
+    <label>${icon("filter")}<select id="category" aria-label="Categoria">${options(categories,category)}</select></label>
+    <label>${icon("sort")}<select id="order" aria-label="Ordenação">${options(["Prioridade","Mais recentes","Mais antigos"],order)}</select></label>
+    </div><div id="cards"></div>`}</section></main>`;
+  if(page!==3) cards();
+}
+const clean = str=>str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function cards(){
+  const matches=data.tickets.filter(t=>t.state===page && (!product||product===t.product) &&
+    (!category||t.category===categories[category]) &&
+    clean([t.title,t.summary,"#"+t.external_id,findProduct(t.product).name].join(" ")).includes(clean(query.trim())));
+  $(".tabs").innerHTML=["Todos",...data.priorities].map((name,i)=>button("level:"+(i-1),
+    name+`<span>${i?matches.filter(t=>t.level===i-1).length:matches.length}</span>`,level===i-1?"active":"")).join("");
+  const visible=matches.filter(t=>level<0||t.level===level);
+  if(order) visible.sort((a,b)=>(order===1?1:-1)*(b.created-a.created));
+  $("#cards").innerHTML=visible.slice(0,limit).map(t=>{
+    const p=findProduct(t.product),open=expanded?.id===t.id;
+    return `<article><button class="card" data-action="ticket:${t.id}" aria-expanded="${open}">
+      <span class="meta">${logo(p)}<b class="trunc">${esc(p.name)}</b>
+      <span class="trunc">#${esc(t.external_id)}</span>·<time title="${date(t.created)}">${age(t.created)}</time>
+      <span class="pill p${t.level}">${icon("p"+t.level)}${data.priorities[t.level]}</span></span>
+      <h2>${esc(t.title)}</h2><p>${esc(t.summary)}</p>${icon("down")}</button>
+      ${open?details(t):""}</article>`;
+  }).join("") || `<div class="box empty"><h2>${data.products.length?"Nenhum chamado nesta seleção":"Conecte seu primeiro software"}</h2>
+    <p>${data.products.length?"Os chamados que atenderem aos filtros aparecerão aqui.":"Cadastre o software para receber chamados pela API ou lançar manualmente."}</p>
+    ${data.products.length?button("clear","Limpar filtros"):button("add","Cadastrar software")}</div>`;
+  if(visible.length>limit) $("#cards").insertAdjacentHTML("beforeend",button("more","Mostrar mais"));
+}
+function details(t){
+  const {ticket:x,analysis:a,events,ai}=expanded;
+  const source={local:"Resumo extrativo local",ready:"Resumo da IA",pending:"Resumo local · IA em processamento",failed:"Resumo local · IA indisponível"}[ai];
+  return `<div class="details"><div class="reading"><h3>${source}</h3><p>${esc(a.summary)}</p>
+    ${a.explanation?`<p>${esc(a.explanation)}</p>`:""}
+    <strong>Sugestão inicial · ${data.priorities[a.level]}</strong><p>${esc(a.reason)}</p></div>
+    <h3>Relato original</h3><p>${esc(x.description)}</p>
+    <p>Categoria sugerida · ${esc(a.category)}${a.uncertain?" (revisar)":""}<br>
+    Tipo · ${kind[x.kind]} &nbsp; Alcance · ${impact[x.impact]} &nbsp; Bloqueio · ${yes(x.blocked)}<br>
+    Alternativa · ${yes(x.workaround)} &nbsp; Risco · ${risk[x.risk]}</p>
+    <form id="review"><div class="grid"><label>Prioridade<select name="level">${options(data.priorities,t.level)}</select></label>
+    <label>Situação<select name="state">${options(data.states,t.state)}</select></label></div>
+    <label>Nota de revisão<textarea maxlength="600" name="note" placeholder="Obrigatória ao alterar a prioridade"></textarea></label>
+    <div><button class="primary">Salvar revisão</button></div></form>
+    ${events.length?"<hr><h3>Histórico</h3>":""}
+    ${events.map(e=>`<p><small>${date(e.created)}</small><br>${esc(e.note)}</p>`).join("")}</div>`;
+}
+function integrations(){
+  return `<div class="box"><h3>Receber chamados</h3><p>Envie um POST com JSON e a chave exclusiva do software.</p>
+    <pre>POST ${esc(location.origin)}/api/v1/tickets
+Authorization: Bearer SUA_CHAVE
+Content-Type: application/json
+
+{
+  "external_id": "1234",
+  "title": "Erro ao entrar",
+  "description": "O login falha em todas as unidades.",
+  "impact": "all",
+  "blocked": true,
+  "workaround": false
+}</pre>
+    <p>Resumo · ${data.ai?"IA configurada com processamento local de reserva":"Extração local, sem envio externo"}</p></div>
+    ${data.products.map(p=>`<div class="box flex between"><div class="flex">${logo(p)}<h3>${esc(p.name)}</h3>
+    <small>${p.active?"Chave ativa":"Sem chave"}</small></div>
+    <div class="flex">${p.active?button("revoke:"+p.id,"Revogar"):""}
+    ${button("rotate:"+p.id,p.active?"Substituir chave":"Gerar chave")}</div></div>`).join("")}`;
+}
+function show(title,content){
+  modal.innerHTML=`<div class="flex between"><h2>${title}</h2><button data-action="close" aria-label="Fechar">${icon("close")}</button></div>${content}`;
+  if(!modal.open) modal.showModal();
+}
+modal.onclose=()=>modal.replaceChildren();
+function showKey(key){
+  show("Chave de integração",`<p>Copie agora e guarde no servidor do software. Esta chave não será exibida novamente.</p>
+    <pre id="secret">${esc(key)}</pre>${button("copy","Copiar chave","primary")}`);
+}
+function createForm(){
+  const select=(name,label,items)=>`<label>${label}<select name="${name}">${Object.entries(items).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>`;
+  const bool={"unknown":"Não informado",true:"Sim",false:"Não"};
+  show("Novo chamado",`<form id="manual"><label>Software<select name="product">${data.products.map(p=>`<option value="${p.id}" ${p.id===product?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <label>Título<input name="title" required minlength="3" maxlength="160"></label>
+    <label>Descrição<textarea name="description" rows="4" required minlength="5" maxlength="12000"></textarea></label>
+    <div class="grid">${select("kind","Tipo",kind)}${select("impact","Alcance",impact)}
+    ${select("blocked","Bloqueia o uso?",bool)}${select("workaround","Existe alternativa?",bool)}</div>
+    ${select("risk","Risco",risk)}<div class="error"></div><button class="primary">Criar chamado</button></form>`);
+}
+async function action(value){
+  const [cmd,raw]=value.split(":"),id=Number(raw);
+  switch(cmd){
+    case "exit": ++request;login();break;
+    case "menu":
+      $("aside").classList.toggle("open");
+      if($(".shade")) $(".shade").remove();
+      else app.insertAdjacentHTML("beforeend",'<div class="shade" data-action="menu"></div>');
+      break;
+    case "nav": navigate(id);break;
+    case "product": navigate(page===3?0:page,product===id?0:id);break;
+    case "level": level=id;expanded=null;limit=25;cards();break;
+    case "clear": navigate(page);break;
+    case "more": limit+=25;cards();break;
+    case "refresh": expanded=null;await reload();message("Fila atualizada");break;
+    case "ticket":{
+      const detail=expanded?.id===id?null:await api("tickets/"+id);
+      if(detail && detail.version!==data.tickets.find(t=>t.id===id).version){
+        expanded=null;await reload();message("Chamado atualizado. Abra novamente.");break;
+      }
+      expanded=detail?{id,...detail}:null;
+      if(page!==3){
+        cards();
+        const card=$( `[data-action="ticket:${id}"]`);
+        card?.focus({preventScroll:true});
+        if(expanded) card?.scrollIntoView({block:"start",behavior:"smooth"});
+      }
+      break;
+    }
+    case "add": show("Adicionar software",`<form id="add"><label>Nome do software<input name="name" required minlength="2" maxlength="48"></label>
+      <div class="error"></div><button class="primary">Cadastrar e gerar chave</button></form>`);break;
+    case "new": createForm();break;
+    case "close": modal.close();break;
+    case "copy":
+      try{await navigator.clipboard.writeText($("#secret").textContent); $('[data-action="copy"]').textContent="Copiada";}
+      catch{window.getSelection().selectAllChildren($("#secret"));}
+      break;
+    case "rotate":case "revoke":{
+      const p=findProduct(id);
+      if(p.active && !confirm("A chave atual de "+p.name+" deixará de funcionar. Continuar?")) return;
+      const result=await api("products/"+id+"/key?revoke="+(cmd==="revoke"),"POST");
+      if(result.key) showKey(result.key);
+      await reload();break;
+    }
+  }
+}
+document.addEventListener("click",event=>{
+  const target=event.target.closest("[data-action]");
+  if(target) action(target.dataset.action).catch(e=>message(e.message));
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="/" && !modal.open && $("#search") && !event.target.matches("input,select,textarea")){
+    event.preventDefault();$("#search").focus();
+  }
+});
+app.oninput=event=>{
+  const {id,value}=event.target;
+  if(!["search","category","order"].includes(id))return;
+  if(id==="search") query=value;
+  if(id==="category") category=Number(value);
+  if(id==="order") order=Number(value);
+  limit=25;expanded=null;cards();
+};
+document.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.target, submit=form.querySelector("button");
+  if(submit.disabled)return;
+  const payload=Object.fromEntries(new FormData(form));
+  submit.disabled=true;
+  try{
+    if(form.id==="login") sessionStorage.keyNexo=payload.key.trim();
+    if(form.id==="add"){
+      const result=await api("products","POST",payload);
+      showKey(result.key);
+    }
+    if(form.id==="manual"){
+      const pid=payload.product;delete payload.product;
+      for(const field of ["blocked","workaround"]) payload[field]=payload[field]==="unknown"?null:payload[field]==="true";
+      payload.external_id="M-"+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
+      await api("manual/"+pid,"POST",payload);
+      modal.close();navigate(0);message("Chamado criado");
+    }
+    if(form.id==="review"){
+      await api("tickets/"+expanded.id,"PATCH",{level:Number(payload.level),state:Number(payload.state),
+        version:expanded.version,note:payload.note});
+      expanded=null;message("Revisão salva");
+    }
+    await reload();
+  }catch(e){
+    const error=form.querySelector(".error");
+    if(error) error.textContent=e.message;
+    else message(e.message);
+  }finally{submit.disabled=false;}
+});
+if(sessionStorage.keyNexo) reload().catch(e=>login(e.message));
+else login();
+setInterval(()=>{
+  if(data && !document.hidden && !expanded && !modal.open && !$("aside.open"))
+    reload(true).catch(()=>message("Não foi possível atualizar a fila"));
+},30000);
