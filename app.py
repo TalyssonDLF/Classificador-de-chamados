@@ -45,21 +45,24 @@ def process_one():
                             ORDER BY level,id LIMIT 1""", (int(time.time()),)).fetchone()
         if not row:
             return False
-        db.execute("UPDATE tickets SET retry_at=? WHERE id=?", (int(time.time())+90, row["id"]))
+        lease = int(time.time()) + 90
+        db.execute("UPDATE tickets SET retry_at=? WHERE id=?", (lease, row["id"]))
     try:
         reading = generate(Ticket.model_validate_json(row["payload"]))
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
         logging.warning("Resposta de IA indisponível para chamado %d", row["id"])
         with database() as db:
-            db.execute("""UPDATE tickets SET attempts=attempts+1, ai=?,retry_at=? WHERE id=?""",
+            db.execute("""UPDATE tickets SET attempts=attempts+1, ai=?,retry_at=?
+                       WHERE id=? AND ai='pending' AND retry_at=?""",
                        ("failed" if row["attempts"] >= 2 else "pending",
-                        int(time.time()) + 30, row["id"]))
+                        int(time.time()) + 30, row["id"], lease))
     else:
         analysis = json.loads(row["analysis"])
         analysis.update(reading.model_dump())
         with database() as db:
-            db.execute("UPDATE tickets SET analysis=?, ai='ready' WHERE id=?",
-                       (json.dumps(analysis), row["id"]))
+            db.execute("""UPDATE tickets SET analysis=?, ai='ready'
+                       WHERE id=? AND ai='pending' AND retry_at=?""",
+                       (json.dumps(analysis), row["id"], lease))
     return True
 
 
