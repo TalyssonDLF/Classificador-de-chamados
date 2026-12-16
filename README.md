@@ -1,6 +1,14 @@
 # Nexo · Triagem de chamados
 
-Painel em português para receber chamados de vários softwares, avaliar o impacto e registrar decisões de correção. A API usa FastAPI e SQLite em uma instância. O painel é servido pelo mesmo processo.
+Painel em português para receber chamados de vários softwares, avaliar o impacto e registrar decisões de correção. A API usa FastAPI com PostgreSQL ou SQLite. O painel é servido pelo mesmo processo.
+
+## Aparência
+
+Use o ícone de sol ou lua na tela de entrada ou no topo da fila. Na primeira visita o tema acompanha o sistema. A seleção manual fica salva no navegador. As animações seguem a preferência de movimento reduzido.
+
+## Render
+
+Configure um Web Service Python com build `pip install -r requirements.txt`, início `python -m uvicorn app:app --host 0.0.0.0 --port $PORT --workers 1` e verificação em `/healthz`. Defina ADMIN_TOKEN e DATABASE_URL como segredos no Render. Use uma conexão PostgreSQL com TLS e uma base exclusiva. O esquema é inicializado na partida. A troca de SQLite para PostgreSQL não transfere dados antigos. Sem DATABASE_URL, o processo usa SQLite, indicado para uso local. A demonstração ignora DATABASE_URL.
 
 ## Experimentar
 

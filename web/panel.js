@@ -5,6 +5,9 @@ const esc = value => String(value).replace(/[&<>"']/g, c =>
   ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
 
 const paths = {
+  sun:"M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5",
+  moon:"M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z",
+  refresh:"M3 10a9 9 0 0 1 15-4l2 2 M20 3v5h-5 M21 14a9 9 0 0 1-15 4l-2-2 M4 21v-5h5",
   inbox:"M3 14l3-9h12l3 9v6H3z M3 14h5l2 3h4l2-3h5",
   progress:"M12 3a9 9 0 1 1-9 9 M4 8l1-2 M8 4l1-.5 M12 8v5l3 2",
   check:"M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9 M8 12l3 3 5-6",
@@ -21,7 +24,11 @@ const paths = {
   vertice:"M3 5l9 15 9-15 M9 5l3 5 3-5"
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const brand = `<div class="brand"><svg viewBox="0 0 32 32" fill="#5549d7" aria-hidden="true"><path d="M1 9 15 1v9L1 18zM17 22l14-8v9l-14 8zM1 21l30-17v8L1 29z"/></svg>Nexo</div>`;
+const brand = `<div class="brand"><svg viewBox="0 0 32 32" fill="var(--accent)" aria-hidden="true"><path d="M1 9 15 1v9L1 18zM17 22l14-8v9l-14 8zM1 21l30-17v8L1 29z"/></svg>Nexo</div>`;
+function themeSwitch(){
+  const label=document.documentElement.dataset.theme==="dark"?"Usar modo claro":"Usar modo escuro";
+  return `<button type="button" class="appearance" data-theme-switch title="${label}" aria-label="${label}">${icon("moon")}${icon("sun")}</button>`;
+}
 const logos = {"Atlas Pay":"atlas", Orbit:"orbit","Vértice ERP":"vertice"};
 function logo(p){
   const symbol = Object.hasOwn(logos,p.name) ? icon(logos[p.name]) : esc(p.name[0].toUpperCase());
@@ -59,7 +66,8 @@ function login(reason=""){
   modal.close();
   data=null;
   sessionStorage.removeItem("keyNexo");
-  app.innerHTML=`<form class="login" id="login">${brand}<h2>Acesse a triagem</h2>
+  app.innerHTML=`<form class="login" id="login"><div class="flex between">${brand}${themeSwitch()}</div>
+    <h1>Central de chamados</h1><p>Entre para revisar e priorizar os chamados dos seus softwares.</p>
     <label>Chave do painel<input type="password" name="key" required autocomplete="current-password"></label>
     <p class="error">${esc(reason)}</p><button class="primary">Entrar</button></form>`;
 }
@@ -78,6 +86,7 @@ async function reload(background=false){
   const fresh=await api("queue");
   if(id!==request || !sessionStorage.keyNexo) return;
   if(background && (expanded || modal.open || $("aside.open") || document.activeElement.matches("input,select,textarea,button"))) return;
+  if(background && JSON.stringify(data)===JSON.stringify(fresh)) return;
   data=fresh;
   render();
 }
@@ -102,7 +111,7 @@ function render(){
     <main><header><button class="mobile" aria-label="Menu" data-action="menu">${icon("menu")}</button>
     <span class="hide">Atendimento</span><span class="hide">${icon("right")}</span>
     <strong>${screens[page]}</strong>
-    <button class="sync" data-action="refresh"><span class="dot"></span>Atualizar fila</button></header>
+    <button class="sync" aria-label="Atualizar fila" data-action="refresh">${icon("refresh")}<span class="hide">Atualizar fila</span></button>${themeSwitch()}</header>
     <section><div class="flex between"><div><h1>${product?esc(findProduct(product).name):screens[page]}</h1>
     <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Gerencie o acesso de cada software à API."][page]}</p></div>
     ${page===3 || !data.products.length?button("add",icon("plus")+"Novo software","primary"):button("new",icon("plus")+"Novo chamado","primary")}</div>
@@ -124,7 +133,7 @@ function cards(){
   if(order) visible.sort((a,b)=>(order===1?1:-1)*(b.created-a.created));
   $("#cards").innerHTML=visible.slice(0,limit).map(t=>{
     const p=findProduct(t.product),open=expanded?.id===t.id;
-    return `<article><button class="card" data-action="ticket:${t.id}" aria-expanded="${open}">
+    return `<article class="priority-${t.level}"><button class="card" data-action="ticket:${t.id}" aria-expanded="${open}">
       <span class="meta">${logo(p)}<b class="trunc">${esc(p.name)}</b>
       <span class="trunc">#${esc(t.external_id)}</span>·<time title="${date(t.created)}">${age(t.created)}</time>
       <span class="pill p${t.level}">${icon("p"+t.level)}${data.priorities[t.level]}</span></span>
@@ -205,7 +214,13 @@ async function action(value){
     case "level": level=id;expanded=null;limit=25;cards();break;
     case "clear": navigate(page);break;
     case "more": limit+=25;cards();break;
-    case "refresh": expanded=null;await reload();message("Fila atualizada");break;
+    case "refresh":{
+      const sync=$(".sync");
+      sync.classList.add("busy");
+      try{expanded=null;await reload();message("Fila atualizada");}
+      finally{sync.classList.remove("busy");}
+      break;
+    }
     case "ticket":{
       const detail=expanded?.id===id?null:await api("tickets/"+id);
       if(detail && detail.version!==data.tickets.find(t=>t.id===id).version){
@@ -216,7 +231,7 @@ async function action(value){
         cards();
         const card=$( `[data-action="ticket:${id}"]`);
         card?.focus({preventScroll:true});
-        if(expanded) card?.scrollIntoView({block:"start",behavior:"smooth"});
+        if(expanded) card?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
       }
       break;
     }
@@ -256,7 +271,7 @@ app.oninput=event=>{
 };
 document.addEventListener("submit",async event=>{
   event.preventDefault();
-  const form=event.target, submit=form.querySelector("button");
+  const form=event.target, submit=event.submitter || form.querySelector("button:not([type=button])");
   if(submit.disabled)return;
   const payload=Object.fromEntries(new FormData(form));
   submit.disabled=true;

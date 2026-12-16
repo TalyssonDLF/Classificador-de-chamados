@@ -15,9 +15,13 @@ def exercise(browser, width):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(6000)
+    page.emulate_media(color_scheme="light", reduced_motion="reduce" if width<980 else "no-preference")
     page.goto(base)
+    page.click('[data-theme-switch]')
+    page.reload()
+    assert page.locator("html").get_attribute("data-theme")=="dark"
     page.fill('[name=key]', key)
-    page.click('#login button')
+    page.click('#login .primary')
     page.click('text=Novo software' if width < 980 else 'aside [data-action="add"]')
     page.fill('[name=name]', 'Sistema '+str(width))
     page.click('#add button')
@@ -32,6 +36,9 @@ def exercise(browser, width):
     assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth")
     page.locator('.card').filter(has_text='Falha ao entrar').first.click()
     page.wait_for_selector(".reading")
+    page.click('header [data-theme-switch]')
+    assert page.locator("html").get_attribute("data-theme")=="light"
+    assert page.locator(".reading").is_visible()
     page.select_option('[name=state]', '1')
     page.click('#review button')
     page.wait_for_selector('text=Revisão salva')
@@ -54,7 +61,7 @@ key = secrets.token_urlsafe(32)
 with tempfile.TemporaryDirectory() as folder:
     server = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app:app', '--port', '8067'],
                               env=dict(os.environ, DB_PATH=folder+'/test.db', ADMIN_TOKEN=key,
-                                       AI_BASE_URL=''))
+                                       AI_BASE_URL='', DATABASE_URL=os.getenv('TEST_PG_URL','')))
     try:
         for _ in range(60):
             try:

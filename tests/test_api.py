@@ -15,7 +15,7 @@ class ApiTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        env = patch.dict(os.environ, DB_PATH=tmp.name+"/db", ADMIN_TOKEN="test"*10,
+        env = patch.dict(os.environ, DB_PATH=tmp.name+"/db", DATABASE_URL="", ADMIN_TOKEN="test"*10,
                          AI_BASE_URL="", AI_MODEL="")
         env.start()
         self.addCleanup(env.stop)

@@ -42,6 +42,7 @@ if __name__ == "__main__":
         os.environ["DB_PATH"] = tmp + "/demo.db"
         os.environ["ADMIN_TOKEN"] = secrets.token_urlsafe(32)
         os.environ.pop("AI_BASE_URL", None)
+        os.environ.pop("DATABASE_URL", None)
         setup()
         seed()
         url = "http://127.0.0.1:8030/#" + os.environ["ADMIN_TOKEN"]

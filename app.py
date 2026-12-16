@@ -5,9 +5,8 @@ import json
 import logging
 import os
 import secrets
-import sqlite3
 import time
-from contextlib import asynccontextmanager, contextmanager, suppress
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Annotated
 
@@ -18,42 +17,17 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from storage import database
 from analysis_engine import PRIORITIES, STATES, Ticket, analyze, generate
 
 WEB = Path(__file__).parent / "web"
-
-
-@contextmanager
-def database():
-    db = sqlite3.connect(os.getenv("DB_PATH", "triagem.db"), timeout=10)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys=ON")
-    try:
-        with db:
-            yield db
-    finally:
-        db.close()
 
 
 def setup():
     if len(os.getenv("ADMIN_TOKEN", "").strip()) < 24:
         raise RuntimeError("Defina ADMIN_TOKEN com pelo menos 24 caracteres.")
     with database() as db:
-        db.executescript("""
-        PRAGMA journal_mode=WAL;
-        CREATE TABLE IF NOT EXISTS products(
-          id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-          digest TEXT UNIQUE);
-        CREATE TABLE IF NOT EXISTS tickets(
-          id INTEGER PRIMARY KEY, product INTEGER REFERENCES products(id) NOT NULL,
-          external_id TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL,
-          analysis TEXT NOT NULL, level INTEGER NOT NULL, state INTEGER DEFAULT 0,
-          version INTEGER DEFAULT 1, ai TEXT NOT NULL, attempts INTEGER DEFAULT 0,
-          retry_at INTEGER DEFAULT 0, UNIQUE(product, external_id));
-        CREATE INDEX IF NOT EXISTS jobs ON tickets(ai,retry_at);
-        CREATE TABLE IF NOT EXISTS events(
-          ticket INTEGER REFERENCES tickets(id), created INTEGER, note TEXT);
-        """)
+        db.initialize()
 
 
 def enabled():
@@ -62,8 +36,8 @@ def enabled():
 
 def process_one():
     with database() as db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute("""SELECT * FROM tickets WHERE ai='pending' AND retry_at<=?
+        db.begin(write=True)
+        row = db.locked("""SELECT * FROM tickets WHERE ai='pending' AND retry_at<=?
                             ORDER BY level,id LIMIT 1""", (int(time.time()),)).fetchone()
         if not row:
             return False
@@ -153,12 +127,12 @@ class Product(BaseModel):
 def add_product(product: Product):
     key = secrets.token_urlsafe(32)
     with database() as db:
-        try:
-            pid = db.execute("INSERT INTO products(name,digest) VALUES(?,?)",
-                             (product.name, digest(key))).lastrowid
-        except sqlite3.IntegrityError:
+        row = db.execute("""INSERT INTO products(name,digest) VALUES(?,?)
+                            ON CONFLICT DO NOTHING RETURNING id""",
+                         (product.name, digest(key))).fetchone()
+        if not row:
             raise HTTPException(409, "Este software já existe.")
-    return {"id": pid, "key": key}
+    return {"id": row["id"], "key": key}
 
 
 @app.post("/api/products/{pid}/key", dependencies=private)
@@ -189,8 +163,8 @@ def save(db, pid, ticket, created=None):
 @app.post("/api/v1/tickets", status_code=201)
 def ingest(ticket: Ticket, response: Response, key=Depends(token)):
     with database() as db:
-        db.execute("BEGIN IMMEDIATE")
-        product = db.execute("SELECT id FROM products WHERE digest=?", (digest(key),)).fetchone()
+        db.begin(write=True)
+        product = db.locked("SELECT id FROM products WHERE digest=?", (digest(key),)).fetchone()
         if not product:
             raise HTTPException(401, "Chave de integração inválida.")
         result = save(db, product["id"], ticket)
@@ -210,7 +184,7 @@ def manual(pid: int, ticket: Ticket):
 @app.get("/api/queue", dependencies=private)
 def queue():
     with database() as db:
-        db.execute("BEGIN")
+        db.begin()
         products = [dict(r) for r in db.execute("""SELECT id,name,digest IS NOT NULL AS active
                                                    FROM products ORDER BY id""")]
         tickets = []
@@ -226,11 +200,11 @@ def queue():
 @app.get("/api/tickets/{tid}", dependencies=private)
 def detail(tid: int):
     with database() as db:
-        db.execute("BEGIN")
+        db.begin()
         row = db.execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
         if not row:
             raise HTTPException(404, "Chamado não encontrado.")
-        events = [dict(r) for r in db.execute("SELECT created,note FROM events WHERE ticket=? ORDER BY rowid DESC", (tid,))]
+        events = [dict(r) for r in db.execute("SELECT created,note FROM events WHERE ticket=? ORDER BY " + ("id" if db.postgres else "rowid") + " DESC", (tid,))]
     return dict(ticket=json.loads(row["payload"]), analysis=json.loads(row["analysis"]),
                 version=row["version"], events=events, ai=row["ai"])
 
@@ -246,8 +220,8 @@ class Review(BaseModel):
 @app.patch("/api/tickets/{tid}", dependencies=private)
 def review(tid: int, change: Review):
     with database() as db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
+        db.begin(write=True)
+        row = db.locked("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
         if not row:
             raise HTTPException(404, "Chamado não encontrado.")
         if row["version"] != change.version:
@@ -257,8 +231,13 @@ def review(tid: int, change: Review):
         db.execute("UPDATE tickets SET level=?,state=?,version=version+1 WHERE id=?",
                    (change.level, change.state, tid))
         note = f"{PRIORITIES[change.level]} · {STATES[change.state]} — {change.note}".rstrip(" —")
-        db.execute("INSERT INTO events VALUES(?,?,?)", (tid, int(time.time()), note))
+        db.execute("INSERT INTO events(ticket,created,note) VALUES(?,?,?)", (tid, int(time.time()), note))
     return {"version": change.version+1}
+
+
+@app.get("/healthz", include_in_schema=False)
+def health():
+    return {"status": "ok"}
 
 
 app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
