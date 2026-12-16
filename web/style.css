@@ -355,3 +355,10 @@ nav button.active{box-shadow:inset 3px 0 var(--accent)}
 .related-item{padding:.7rem 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:.3rem}
 .related-item strong{font-size:.9rem;overflow-wrap:anywhere}
 .related-item small{color:var(--mute)}
+
+.sla-badge{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:.73rem;font-weight:650;background:var(--line);color:var(--ink)}
+.sla-breached{background:#ffe4e4;color:#9e2020}
+.sla-warning{background:#fff1cf;color:#885500}
+.sla-met{background:#ddf5e9;color:#176341}
+.sla-detail{padding:.8rem 1rem;border:1px solid var(--line);border-radius:12px;margin:1rem 0}
+.sla-detail p{margin:.35rem 0}
