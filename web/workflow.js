@@ -21,9 +21,17 @@ function workFilter(){
     ${[["all","Toda a equipe"],["mine","Meus chamados"],["none","Sem responsável"],["late","Retorno atrasado"]].map(([v,label])=>
       `<option value="${v}" ${ownerFilter===v?"selected":""}>${label}</option>`).join("")}</select></label>`;
 }
+function slaBadge(t){
+  if(!t.sla)return "";
+  const labels={met:"Cumprido",breached:"Vencido",warning:"Vence em breve",on_track:"No prazo"};
+  const s=t.sla.resolution_status;
+  const response=t.sla.response_status;
+  const deadline=new Date(t.sla.resolution_due*1000).toLocaleString("pt-BR");
+  return `<span class="sla-badge sla-${s}" title="Resolução até ${deadline}; primeira resposta: ${labels[response]}">SLA ${labels[s]}</span>`;
+}
 function attributes(t){
   const agent=currentAgent(t);
-  return `<span class="assignment">
+  return `<span class="assignment">\n    ${slaBadge(t)}
     <span>${icon("people")} ${agent?esc(agent.name):"Sem responsável"}</span>
     ${t.followup?`<span class="${isLate(t)?"danger":""}">Retorno ${t.followup.split("-").reverse().join("/")}</span>`:""}
     ${t.last_sender==="requester" && t.state!==5?'<span class="incoming">Retorno recebido</span>':""}
