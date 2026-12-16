@@ -64,6 +64,7 @@ async function authenticate(form,payload,submit){
     await Promise.all([api("queue").then(result=>{data=result;}),new Promise(resolve=>setTimeout(resolve,delay))]);
     render();
     $("main").classList.add("welcome");
+    portalRequest();
   }catch(e){
     $(".gateway")?.classList.remove("granted");
     if($(".gateway"))$(".gateway").inert=false;

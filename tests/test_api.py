@@ -180,3 +180,23 @@ class ApiTest(unittest.TestCase):
         self.post()
         self.post()
         self.assertEqual(self.client.get("/api/queue",headers=self.admin).json()["products"][0]["total"],1)
+
+    def test_portal(self):
+        key = self.product("Portal de testes")["Authorization"].split()[1]
+        with patch.dict(os.environ,SOFTWARE_KEY=key):
+            from portal import server
+        access = self.client.post("/api/portal",headers=self.admin).json()["access"]
+        payload=self.payload | dict(external_id="TESTE-0123456789AB",kind="incident",workaround=False)
+        portal=TestClient(server.app)
+        self.assertEqual(portal.post("/send",json=payload).status_code,401)
+        headers={"Authorization":"Bearer "+access}
+        with patch.object(server,"KEY",key),patch.object(server,"httpx") as upstream:
+            upstream.post.side_effect = lambda url,headers,json,timeout: self.client.post(
+                "/api/v1/tickets",headers=headers,json=json)
+            result=portal.post("/send",json=payload,headers=headers)
+            self.assertEqual(result.json()["priority"],"Imediata")
+            self.assertNotIn(key,result.text)
+            self.assertTrue(portal.post("/send",json=payload,headers=headers).json()["duplicate"])
+            with patch("portal.server.time.time",return_value=2100000000):
+                self.assertEqual(portal.post("/send",json=payload,headers=headers).status_code,401)
+        self.assertEqual(self.client.post("/api/portal",headers=self.key).status_code,403)

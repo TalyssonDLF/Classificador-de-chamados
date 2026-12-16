@@ -6,7 +6,10 @@ function integrations(){
   -H "Authorization: Bearer $SOFTWARE_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"external_id":"INC-145","title":"Erro no checkout","description":"Ninguém consegue pagar.","impact":"all","blocked":true,"workaround":false}'`;
-  return `<div class="connections"><div>
+  const portal=products.find(p=>p.name==="Portal de testes" && p.active);
+  return `${portal?`<div class="box portal"><div><h3>Simular um chamado</h3>
+    <p>Envie dados fictícios e confira a prioridade na fila real.</p></div>
+    ${button("portal","Abrir portal de testes ↗","primary")}</div>`:""}<div class="connections"><div>
     <h2>Softwares conectados <small>· ${products.length}</small></h2>
     ${products.map(p=>`<article class="connection"><div class="flex between"><h3>${logo(p)} ${esc(p.name)}</h3>
     <span class="tag ${p.active?"live":""}">${p.active?"Chave ativa":"Sem chave"}</span></div>
@@ -44,4 +47,24 @@ async function verifyKey(form,payload){
   const {product}=await result.json();
   if(product!==findProduct(Number(form.dataset.pid)).name)throw Error("A chave pertence a outro software.");
   show("Conexão verificada",`<p>O servidor reconheceu a chave de ${esc(product)}.</p>`);
+}
+
+async function launchPortal(newTab){
+  const target=newTab?window.open("about:blank","_blank"):null;
+  if(target) target.opener=null;
+  try{
+    const {access}=await api("portal","POST");
+    const url="https://nexo-portal-dlf.onrender.com/#acesso="+encodeURIComponent(access);
+    if(target)target.location.replace(url);
+    else location.assign(url);
+  }catch(e){
+    target?.close();
+    message(e.message);
+  }
+}
+function portalRequest(){
+  if(new URLSearchParams(location.search).get("portal")!=="1")return;
+  history.replaceState(null,"","/");
+  if(data.user.role==="admin")launchPortal(false);
+  else message("Apenas administradores podem abrir o portal de testes.");
 }

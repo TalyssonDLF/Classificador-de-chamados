@@ -295,3 +295,5 @@ nav button.active{box-shadow:inset 3px 0 var(--accent)}
   @keyframes leave{to{opacity:0;transform:translateY(-12px)}}
   @keyframes dim{to{opacity:0}}
 }
+.portal{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--tint);flex-wrap:wrap}
+.portal p{margin:3px 0 0}

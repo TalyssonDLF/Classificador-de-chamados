@@ -1,5 +1,6 @@
 """API e painel de triagem de instância única."""
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -150,6 +151,18 @@ def save(db, pid, ticket, created=None):
         raise HTTPException(409, "Identificador já utilizado com outro conteúdo.")
     return dict(id=row["id"], priority=PRIORITIES[row["level"]], state=STATES[row["state"]],
                 duplicate=not cur.rowcount)
+
+
+@app.post("/api/portal", dependencies=private)
+def open_portal():
+    """Autoriza apenas a criação de chamados de teste por uma hora."""
+    with database() as db:
+        row = db.execute("SELECT digest FROM products WHERE name=?", ("Portal de testes",)).fetchone()
+    if not row or not row["digest"]:
+        raise HTTPException(409, "Ative a integração Portal de testes antes de continuar.")
+    token = str(int(time.time()) + 3600) + "." + secrets.token_hex(12)
+    signature = hmac.digest(bytes.fromhex(row["digest"]), ("portal:"+token).encode(), "sha256")
+    return {"access": token + "." + signature.hex()}
 
 
 @app.get("/api/v1/check")

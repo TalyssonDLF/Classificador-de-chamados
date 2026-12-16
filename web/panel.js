@@ -198,6 +198,7 @@ async function action(value){
       if(result.code)invitation(result.code);else modal.close();
       await reload();break;
     }
+    case "portal":await launchPortal(true);break;
     case "check":checkForm(id);break;
     case "snippet":case "endpoint":{
       const el=$("#"+cmd);
@@ -246,7 +247,7 @@ async function action(value){
       break;
     case "rotate":case "revoke":{
       const p=findProduct(id);
-      if(p.active && !confirm("A chave atual de "+p.name+" deixará de funcionar. Continuar?")) return;
+      if(p.active && !confirm("A chave atual de "+p.name+" deixará de funcionar. "+(p.name==="Portal de testes"?"Para voltar a enviar, será preciso atualizar SOFTWARE_KEY no serviço nexo-portal-dlf do Render. ":"")+"Continuar?")) return;
       const result=await api("products/"+id+"/key?revoke="+(cmd==="revoke"),"POST");
       if(result.key) showKey(result.key);
       await reload();break;
@@ -308,7 +309,7 @@ async function start(){
     if(inviteCode)return login("","invite");
     const status=await api("auth/status");
     if(status.setup)return login("","setup");
-    data=await api("queue");render();
+    data=await api("queue");render();portalRequest();
   }catch(e){login(e.message==="Entre para acessar o painel."?"":e.message);}
 }
 start();
