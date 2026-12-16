@@ -152,6 +152,10 @@ function details(t){
   return `<div class="details"><div class="reading"><h3>${source}</h3><p>${esc(a.summary)}</p>
     ${a.explanation?`<p>${esc(a.explanation)}</p>`:""}
     <strong>Sugestão inicial · ${data.priorities[a.level]}</strong><p>${esc(a.reason)}</p></div>
+    ${t.sla?`<div class="sla-detail"><h3>Prazos de atendimento</h3>
+      <p>Primeira resposta: ${new Date(t.sla.response_due*1000).toLocaleString("pt-BR")} · ${esc(t.sla.response_status)}</p>
+      <p>Resolução: ${new Date(t.sla.resolution_due*1000).toLocaleString("pt-BR")} · ${esc(t.sla.resolution_status)}</p>
+      <small>Horas corridas desde a abertura, sem pausa por etapa.</small></div>`:""}
     <h3>Relato original</h3><p>${esc(x.description)}</p>
     <p>Categoria sugerida · ${esc(a.category)}${a.uncertain?" (revisar)":""}<br>
     Tipo · ${kind[x.kind]} &nbsp; Alcance · ${impact[x.impact]} &nbsp; Bloqueio · ${yes(x.blocked)}<br>
