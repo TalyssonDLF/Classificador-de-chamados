@@ -63,11 +63,14 @@ function message(s){
 async function api(url,method="GET",body){
   const r=await fetch("/api/"+url,{method,headers:{"X-Nexo":"panel",
     "Content-Type":"application/json"},body:JSON.stringify(body)});
-  const result=await r.json();
+  const result=await r.json().catch(()=>null);
   if(!r.ok){
-    if(r.status===401 && data) login(result.detail);
-    throw Error(result.detail||"Não foi possível concluir a operação.");
+    const detail=typeof result?.detail==="string" ? result.detail
+      : "O servidor não conseguiu concluir a operação. Tente novamente em instantes.";
+    if(r.status===401 && data) login(detail);
+    throw Error(detail);
   }
+  if(result===null) throw Error("O servidor enviou uma resposta inválida. Tente novamente em instantes.");
   return result;
 }
 async function reload(background=false){

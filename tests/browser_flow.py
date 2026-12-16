@@ -25,6 +25,13 @@ def exercise(browser, width):
         page.fill('#login [name=name]', 'Admin Test')
     page.fill('#login [name=email]', 'admin@example.org')
     page.fill('#login [name=password]', 'Test user 12345!')
+    if width==1440:
+        page.route("**/api/auth/login", lambda route: route.fulfill(
+            status=500, content_type="text/plain", body="Internal Server Error"))
+        page.click('#login .primary')
+        page.wait_for_selector('text=O servidor não conseguiu concluir a operação.')
+        assert page.locator("#login .primary").is_enabled()
+        page.unroute("**/api/auth/login")
     page.click('#login .primary')
     page.click('text=Novo software' if width < 980 else 'aside [data-action="add"]')
     page.fill('[name=name]', 'Sistema '+str(width))
