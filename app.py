@@ -219,7 +219,8 @@ def queue(user=Depends(current)):
         response_times = {r["ticket"]: r["first_at"] for r in db.execute(
             "SELECT ticket,MIN(created) AS first_at FROM messages WHERE sender='team' GROUP BY ticket")}
         resolution_times = {r["ticket"]: r["first_at"] for r in db.execute(
-            "SELECT ticket,MIN(created) AS first_at FROM events WHERE note LIKE '%→ Resolvidos%' GROUP BY ticket")}
+            "SELECT ticket,MIN(created) AS first_at FROM events WHERE note LIKE ? GROUP BY ticket",
+            ("%→ Resolvidos%",))}
         tickets = []
         agents = [dict(r) for r in db.execute("""SELECT id,name FROM accounts WHERE enabled=1
                   AND secret IS NOT NULL AND role!='viewer' ORDER BY name""")]
