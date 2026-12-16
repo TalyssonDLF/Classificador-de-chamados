@@ -346,3 +346,12 @@ nav button.active{box-shadow:inset 3px 0 var(--accent)}
  .choices button{width:100%}
  .sheet{padding:16px}
 }
+
+/* Busca contextual de ocorrências relacionadas */
+.related-tickets{margin:1.25rem 0;padding:1rem;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+.related-tickets h3{margin:0}
+.related-tickets .flex{gap:.75rem;flex-wrap:wrap}
+.related-tickets #related-results{margin-top:.75rem}
+.related-item{padding:.7rem 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:.3rem}
+.related-item strong{font-size:.9rem;overflow-wrap:anywhere}
+.related-item small{color:var(--mute)}
