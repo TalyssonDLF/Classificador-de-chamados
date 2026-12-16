@@ -21,6 +21,7 @@ from storage import database
 from workflow import Feedback, Review, STEPS, conversation, revise, thread
 from accounts import admin, current, digest, editor, router, team
 from analysis_engine import PRIORITIES, STATES, Ticket, analyze, generate
+from ticket_insights import similar_tickets
 
 WEB = Path(__file__).parent / "web"
 
@@ -237,6 +238,26 @@ def detail(tid: int):
         events = [dict(r) for r in db.execute("SELECT created,note FROM events WHERE ticket=? ORDER BY " + ("id" if db.postgres else "rowid") + " DESC", (tid,))]
     return dict(ticket=json.loads(row["payload"]), analysis=json.loads(row["analysis"]),
                 version=row["version"], events=events, messages=messages, ai=row["ai"])
+
+
+@app.get("/api/tickets/{tid}/similar")
+def related_tickets(tid: int, user=Depends(current)):
+    """Sugere ocorrências semelhantes, com limite de leitura para proteger o serviço."""
+    with database() as db:
+        target = db.execute("SELECT id,payload FROM tickets WHERE id=?", (tid,)).fetchone()
+        if not target:
+            raise HTTPException(404, "Chamado não encontrado.")
+        # Busca os 500 registros mais recentes para manter o custo previsível.
+        rows = db.execute("SELECT id,payload,state FROM tickets ORDER BY created DESC,id DESC LIMIT 500")
+        candidates = []
+        for row in rows:
+            payload = json.loads(row["payload"])
+            candidates.append({"id": row["id"], "state": STATES[row["state"]],
+                               "title": payload["title"], "description": payload["description"]})
+        payload = json.loads(target["payload"])
+        source = {"id": target["id"], "title": payload["title"],
+                  "description": payload["description"]}
+    return {"ticket_id": tid, "similar": similar_tickets(source, candidates)}
 
 
 @app.patch("/api/tickets/{tid}")
