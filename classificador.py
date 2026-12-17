@@ -8,7 +8,7 @@ from sklearn.dummy import DummyClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import FeatureUnion, make_pipeline
 
 DADOS = Path(__file__).resolve().parent / "dados"
 CATEGORIAS = {
@@ -48,7 +48,12 @@ def carregar(path):
 
 def treinar(textos, categorias):
     modelo = make_pipeline(
-        TfidfVectorizer(ngram_range=(1, 2), strip_accents="unicode", sublinear_tf=True),
+        FeatureUnion([
+            ("palavras", TfidfVectorizer(ngram_range=(1, 2), strip_accents="unicode",
+                                         sublinear_tf=True)),
+            ("caracteres", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5),
+                                           strip_accents="unicode", sublinear_tf=True)),
+        ]),
         LogisticRegression(max_iter=1000),
     )
     return modelo.fit(textos, categorias)
@@ -64,8 +69,8 @@ def prever(modelo, texto):
     return str(modelo.classes_[indice]), float(probabilidades[indice])
 
 
-def avaliar(textos_treino, classes_treino):
-    textos_teste, classes_teste = carregar(DADOS / "teste.csv")
+def avaliar(textos_treino, classes_treino, arquivo="teste.csv"):
+    textos_teste, classes_teste = carregar(DADOS / arquivo)
     sobreposicao = set(map(normalizar, textos_treino)) & set(map(normalizar, textos_teste))
     if sobreposicao:
         raise ValueError("Há textos em comum nos conjuntos de treino e teste.")
@@ -104,13 +109,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("avaliar", help="Avaliar o modelo no conjunto reservado.")
+    comandos.add_parser("validar", help="Avaliar nos exemplos adicionais.")
     comando_prever = comandos.add_parser("prever", help="Classificar um chamado.")
     comando_prever.add_argument("texto", help="Texto livre em português.")
     args = parser.parse_args(argv)
 
     try:
         textos, categorias = carregar(DADOS / "treino.csv")
-        if args.comando == "avaliar":
+        if args.comando == "validar":
+            avaliar(textos, categorias, "validacao.csv")
+        elif args.comando == "avaliar":
             avaliar(textos, categorias)
         else:
             categoria, estimativa = prever(treinar(textos, categorias), args.texto)

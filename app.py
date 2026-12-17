@@ -118,6 +118,12 @@ def token(authorization: Annotated[str | None, Header()] = None):
 private = [Depends(admin)]
 
 
+@app.post("/api/triage/preview", dependencies=private)
+def preview(ticket: Ticket):
+    """Simulação local sem inserir um chamado ou chamar serviços externos."""
+    return analyze(ticket)
+
+
 class Product(BaseModel):
     name: str = Field(min_length=2, max_length=48, pattern=r"^\S.*$")
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -227,15 +233,19 @@ def queue(user=Depends(current)):
         tickets = []
         agents = [dict(r) for r in db.execute("""SELECT id,name FROM accounts WHERE enabled=1
                   AND secret IS NOT NULL AND role!='viewer' ORDER BY name""")]
-        for row in db.execute("""SELECT t.*,c.started,c.resolved,c.settings,tr.owner,tr.followup,r.ticket AS linked,
+        for row in db.execute("""SELECT t.*,cr.category AS reviewed_category,c.started,c.resolved,c.settings,tr.owner,tr.followup,r.ticket AS linked,
               (SELECT m.sender FROM messages m WHERE m.ticket=t.id ORDER BY m.id DESC LIMIT 1) AS last_sender
-              FROM tickets t LEFT JOIN sla_clock c ON c.ticket=t.id LEFT JOIN tracking tr ON tr.ticket=t.id LEFT JOIN receipts r ON r.ticket=t.id
+              FROM tickets t LEFT JOIN category_reviews cr ON cr.ticket=t.id
+              LEFT JOIN sla_clock c ON c.ticket=t.id LEFT JOIN tracking tr ON tr.ticket=t.id LEFT JOIN receipts r ON r.ticket=t.id
               ORDER BY t.level,t.created DESC,t.id DESC"""):
             payload = json.loads(row["payload"])
             analysis = json.loads(row["analysis"])
             tickets.append({k: row[k] for k in ("id","product","level","created","state","version","ai","owner","followup","linked","last_sender")}
                            | {k: payload[k] for k in ("external_id","title")}
-                           | {k: analysis[k] for k in ("category","summary","uncertain")}
+                           | {"category": row["reviewed_category"] or analysis["category"],
+                              "suggested": analysis["category"], "summary": analysis["summary"],
+                              "reviewed": row["reviewed_category"] is not None,
+                              "uncertain": analysis["uncertain"] and not row["reviewed_category"]}
                            | {"sla": sla.calculate(row["created"], row["level"],
                                 response_times.get(row["id"]), row["resolved"], now,
                                 settings=json.loads(row["settings"]) if row["settings"] else settings,

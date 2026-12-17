@@ -1,0 +1,25 @@
+texto,categoria
+O sistema pede login outra vez a cada minuto,acesso
+O SMS para validar meu usuário nunca chega,acesso
+Perdi o celular vinculado ao segundo fator de autenticação,acesso
+Meu perfil foi removido e agora não tenho acesso ao estoque,acesso
+Esqueci minha senha e o e-mail de recuperação não aparece,acesso
+O endereço corporativo é rejeitado na entrada,acesso
+Fui debitado mesmo depois de cancelar o plano,cobranca
+Meu recibo tem o valor errado,cobranca
+A nota fiscal saiu sem os dados da empresa,cobranca
+Paguei ontem e o boleto continua vencido,cobranca
+Quando o dinheiro do estorno volta para o cartão?,cobranca
+A segunda prestação do contrato está mais cara,cobranca
+O app cai sempre que tento fotografar o produto,erro
+A impressão trava no meio da página,erro
+A pesquisa por protocolo só devolve uma tela vazia,erro
+O download da planilha termina com erro,erro
+O botão de confirmar sumiu depois da atualização,erro
+Não consigo enviar anexos pois o formulário congela,erro
+Queria uma forma de ordenar chamados por data,solicitacao
+É possível criar um atalho para a tela de vendas?,solicitacao
+Gostaria de um aviso quando o estoque acabar,solicitacao
+Podem incluir o nome do atendente no comprovante?,solicitacao
+Seria ótimo integrar a agenda com o calendário,solicitacao
+Preciso de mais opções de cores para as etiquetas,solicitacao

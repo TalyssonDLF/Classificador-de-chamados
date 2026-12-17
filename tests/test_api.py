@@ -161,6 +161,7 @@ class ApiTest(unittest.TestCase):
         session=c.cookies.get("nexo_session")
         queue = c.get("/api/queue",headers=h).json()
         self.assertEqual(queue["members"],[])
+        self.assertEqual(c.post("/api/triage/preview",headers=h,json=self.payload).status_code,403)
         self.assertEqual(c.put("/api/sla",headers=h,json=queue["sla_rules"]).status_code,403)
         self.assertEqual(c.get("/api/tickets/1",headers=h).status_code,200)
         for path,body in [("products",{"name":"Novo"}),("accounts",user),("manual/1",self.payload)]:
@@ -308,3 +309,37 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(rank("Todos os usuários não conseguem entrar."),0)
         self.assertEqual(rank("Não conseguimos entrar no sistema geral."),0)
         self.assertEqual(rank("O sistema não está fora do ar. Ajuste visual."),3)
+
+    def test_preview_local_and_stateless(self):
+        with patch.dict(os.environ,AI_BASE_URL="https://example.invalid",AI_MODEL="fake"), patch("app.generate") as gen:
+            response=self.client.post("/api/triage/preview",headers=self.admin,json=self.payload)
+            self.assertEqual(response.json()["level"], 0)
+            gen.assert_not_called()
+        self.assertEqual(self.client.get("/api/queue",headers=self.admin).json()["tickets"],[])
+
+    def test_category_review(self):
+        self.post(title="Dúvida",description="Como resolver isso?")
+        def ticket():
+            return self.client.get("/api/queue",headers=self.admin).json()["tickets"][0]
+        def review(version,**extra):
+            return self.client.patch("/api/tickets/1",headers=self.admin,
+                                     json=dict(level=0,state=1,version=version,**extra))
+        before=ticket()
+        self.assertTrue(before["uncertain"])
+        original=before["category"]
+        corrected="Erro" if original!="Erro" else "Acesso"
+        self.assertEqual(review(1,category="Inválida").status_code,422)
+        review(1,category=original).raise_for_status()
+        self.assertFalse(ticket()["uncertain"])
+        self.assertEqual(review(1,category=corrected).status_code,409)
+        review(2,category=corrected).raise_for_status()
+        review(3,note="Conferido").raise_for_status()
+        after=ticket()
+        self.assertEqual(after["category"],corrected)
+        self.assertTrue(after["reviewed"])
+        self.assertEqual(after["suggested"],original)
+        self.assertEqual(after["sla"]["response_at"],None)
+        detail=self.client.get("/api/tickets/1",headers=self.admin).json()
+        self.assertEqual(detail["analysis"]["category"],original)
+        self.assertIn("Categoria alterada",detail["events"][1]["note"])
+        self.assertIn("Categoria confirmada",detail["events"][2]["note"])

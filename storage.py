@@ -55,6 +55,9 @@ class Store:
           id {identity} PRIMARY KEY, ticket INTEGER NOT NULL REFERENCES tickets(id),
           created BIGINT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL)""")
         self.execute("CREATE INDEX IF NOT EXISTS conversation_idx ON messages(ticket,id)")
+        self.execute("""CREATE TABLE IF NOT EXISTS category_reviews(
+          ticket INTEGER PRIMARY KEY REFERENCES tickets(id), category TEXT NOT NULL,
+          reviewer INTEGER NOT NULL REFERENCES accounts(id), reviewed BIGINT NOT NULL)""")
         self.execute("""CREATE TABLE IF NOT EXISTS tracking(
           ticket INTEGER PRIMARY KEY REFERENCES tickets(id), owner INTEGER REFERENCES accounts(id),
           followup TEXT NOT NULL DEFAULT '')""")

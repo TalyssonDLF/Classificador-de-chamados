@@ -134,3 +134,9 @@ A contagem inclui o tempo em espera. Só uma mensagem da equipe conta como prime
 A fila Escalados reúne automaticamente chamados abertos com prazo pendente vencido. É um aviso interno, sem e-mail ou troca de responsável. A fila é recalculada a cada consulta e o painel aberto consulta a cada 30 segundos fora de edições.
 
 A classificação de categoria e o resumo extrativo funcionam localmente. A prioridade segue regras de impacto e risco, com revisão humana. O resumo generativo opcional depende de AI_BASE_URL, AI_MODEL e, quando exigida pelo provedor, AI_KEY. Ao habilitá-lo, o relato é enviado ao provedor externo.
+
+### Revisão da triagem local
+
+A aba **Revisar categorias** reúne chamados abertos com sugestão incerta. No atendimento, escolha confirmar ou alterar a categoria e salve a revisão. A equipe pode consultar a sugestão original e o histórico de alterações. Salvar uma nota ou mover o cartão sem selecionar uma categoria mantém a revisão pendente.
+
+Em **Integrações → Testar triagem**, o administrador pode testar um relato sem criar chamados ou enviar o texto a serviços externos. A taxa de correção considera a categoria atual de cada chamado revisado em relação à sugestão original. A seleção de casos incertos impede usar esse percentual como medida geral de acurácia.

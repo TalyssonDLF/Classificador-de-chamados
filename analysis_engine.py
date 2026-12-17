@@ -81,7 +81,7 @@ def analyze(ticket):
     text = ticket.title + ". " + ticket.description
     category, score = prever(MODEL, text)
     level, reason = priority(ticket, text)
-    return dict(category=CATEGORIAS[category], uncertain=score < .45,
+    return dict(category=CATEGORIAS[category], uncertain=score < .45, score=round(score, 4),
                 level=level, reason=reason, summary=extract(ticket))
 
 

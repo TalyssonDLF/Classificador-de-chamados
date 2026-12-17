@@ -15,6 +15,13 @@ class ClassificadorTests(unittest.TestCase):
             set(map(normalizar, self.textos)).isdisjoint(map(normalizar, textos_teste))
         )
 
+    def test_validacao_separada(self):
+        exemplos, classes = carregar(DADOS / "validacao.csv")
+        outros = self.textos + carregar(DADOS / "teste.csv")[0]
+        self.assertTrue(set(map(normalizar, exemplos)).isdisjoint(map(normalizar, outros)))
+        previsoes = self.modelo.predict(exemplos)
+        self.assertGreaterEqual(sum(a == b for a,b in zip(previsoes,classes)), 21)
+
     def test_preve_as_quatro_categorias(self):
         exemplos = {
             "acesso": "A senha venceu e meu login foi bloqueado",

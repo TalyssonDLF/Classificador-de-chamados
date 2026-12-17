@@ -7,7 +7,13 @@ function integrations(){
   -H "Content-Type: application/json" \\
   -d '{"external_id":"INC-145","title":"Erro no checkout","description":"Ninguém consegue pagar.","impact":"all","blocked":true,"workaround":false}'`;
   const portal=products.find(p=>p.name==="Portal de testes" && p.active);
-  return `${portal?`<div class="box portal"><div><h3>Simular um chamado</h3>
+  const reviewed=data.tickets.filter(t=>t.reviewed);
+  const changed=reviewed.filter(t=>t.category!==t.suggested).length;
+  const rate=reviewed.length?(changed/reviewed.length).toLocaleString("pt-BR",{style:"percent",maximumFractionDigits:1}):"";
+  return `<div class="box portal"><div><h3>Triagem local</h3>
+    <p>${data.tickets.filter(needsReview).length} para revisar · ${reviewed.length} revisados · ${changed} com categoria corrigida${rate?" ("+rate+" dos revisados)":""}</p>
+    <small>Simule um relato sem alterar a fila.</small></div>
+    ${button("preview","Testar triagem")}</div>${portal?`<div class="box portal"><div><h3>Simular um chamado</h3>
     <p>Envie dados fictícios e confira a prioridade na fila real.</p></div>
     ${button("portal","Abrir portal de testes ↗","primary")}</div>`:""}<div class="connections"><div>
     <h2>Softwares conectados <small>· ${products.length}</small></h2>
@@ -68,3 +74,25 @@ function portalRequest(){
   if(data.user.role==="admin")launchPortal(false);
   else message("Apenas administradores podem abrir o portal de testes.");
 }
+
+async function previewTicket(form,payload){
+  const slot=form.querySelector("#prediction");
+  slot.textContent="Analisando…";
+  form.querySelector(".error").textContent="";
+  const fingerprint=JSON.stringify([...new FormData(form)]);
+  try{
+    const result=await api("triage/preview","POST",{...payload,external_id:"preview"});
+    if(!form.isConnected || JSON.stringify([...new FormData(form)])!==fingerprint){
+      slot.textContent="O exemplo mudou. Analise novamente.";return;
+    }
+    const [reply,solve]=data.sla_policy[result.level];
+    slot.innerHTML=`<div class="reading"><h3>${esc(result.category)} · ${data.priorities[result.level]}</h3>
+      <p>${result.uncertain?"Revisão de categoria recomendada. ":""}${esc(result.reason)}</p>
+      <strong>Resumo local</strong><p>${esc(result.summary)}</p>
+      <small>Metas para chamados integrados · resposta em ${reply} h · resolução em ${solve} h</small></div>`;
+    slot.scrollIntoView({block:"nearest"});
+  }catch(e){slot.textContent="";throw e;}
+}
+document.addEventListener("input",event=>{
+  if(event.target.closest("#preview"))$("#prediction").replaceChildren();
+});

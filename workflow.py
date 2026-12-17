@@ -1,4 +1,5 @@
 """Atendimento, histórico e conversa acessível à integração de origem."""
+import json
 import time
 from datetime import date
 from typing import Literal
@@ -29,6 +30,7 @@ class Review(BaseModel):
     note: str = Field(default="", max_length=1200)
     reply: str = Field(default="", max_length=4000)
     owner: int | None = Field(default=None, ge=1)
+    category: Literal["Acesso", "Cobrança", "Erro", "Solicitação"] | None = None
     followup: str = Field(default="", max_length=10)
 
 
@@ -102,6 +104,19 @@ def revise(tid, change, user):
         if change.reply and row["state"]==5 and change.state==5:
             raise HTTPException(422,"Reabra o chamado para responder.")
         note = f"{user['name']} ({user['email']}) · {PRIORITIES[change.level]} · {assignee}"
+        if change.category:
+            previous_review = db.execute("SELECT category FROM category_reviews WHERE ticket=?",
+                                         (tid,)).fetchone()
+            original = json.loads(row["analysis"])["category"]
+            before = previous_review["category"] if previous_review else original
+            if not previous_review or before != change.category:
+                note += (" · Categoria confirmada · " + before if before == change.category else
+                         f" · Categoria alterada de {before} para {change.category}")
+                db.execute("""INSERT INTO category_reviews(ticket,category,reviewer,reviewed)
+                              VALUES(?,?,?,?) ON CONFLICT(ticket) DO UPDATE SET
+                              category=excluded.category,reviewer=excluded.reviewer,
+                              reviewed=excluded.reviewed""",
+                           (tid, change.category, user["id"], int(time.time())))
         if due:
             note += " · Retorno em "+date.fromisoformat(due).strftime("%d/%m/%Y")
         if change.reply:

@@ -79,3 +79,35 @@ Preciso ativar um resumo de atividades do meu grupo,solicitacao
 Quero configurar um modelo de impressão com logotipo,solicitacao
 Seria útil ter um atalho para abrir o cadastro de clientes,solicitacao
 Podem adicionar agrupamento por responsável aos relatórios,solicitacao
+A sessão expira logo depois de fazer login,acesso
+As credenciais de rede foram recusadas pelo portal,acesso
+A verificação em duas etapas pede o token do aparelho antigo,acesso
+O segundo fator está associado a um número de celular desativado,acesso
+Não chega a confirmação em duas etapas por SMS,acesso
+O navegador encerra a sessão antes da autenticação,acesso
+Minhas credenciais de acesso precisam ser renovadas,acesso
+O sistema pede nova autenticação sem encerrar a sessão anterior,acesso
+O valor da parcela do plano anual está incorreto,cobranca
+O banco debitou uma prestação extra do financiamento,cobranca
+O total da nota não confere com o valor contratado,cobranca
+A primeira parcela veio sem o desconto da promoção,cobranca
+O recibo veio com valor diferente da compra,cobranca
+Como contestar um débito que não autorizei,cobranca
+Paguei a última parcela e recebi outro aviso de vencimento,cobranca
+Minha assinatura aumentou sem aviso na renovação,cobranca
+O app reinicia ao selecionar uma foto,erro
+O sistema exibe uma tela vazia ao consultar um produto,erro
+A impressão fica travada e a fila não avança,erro
+A página de cadastro sumiu do menu após atualizar,erro
+O navegador congela ao enviar um anexo,erro
+A pesquisa por cliente parou de funcionar,erro
+O download é interrompido com código 503,erro
+A câmera não abre no aplicativo,erro
+Seria possível criar alertas personalizados de vencimento,solicitacao
+Gostaria de ordenar o histórico pela data de criação,solicitacao
+Podemos integrar o sistema com uma agenda externa,solicitacao
+Seria bom ter uma opção para mudar a cor dos cartões,solicitacao
+Queria um atalho para lançar despesas,solicitacao
+Podem adicionar uma coluna com o nome do operador,solicitacao
+Precisamos de mais opções de personalização,solicitacao
+Como configurar um aviso de prazo para a equipe,solicitacao

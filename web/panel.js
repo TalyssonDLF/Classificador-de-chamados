@@ -5,6 +5,7 @@ const esc = value => String(value).replace(/[&<>"']/g, c =>
   ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
 
 const paths = {
+  review:"M4 3h13v9M4 3v18h8M7 7h7M7 11h4M14 17l3 3 5-7",
   clock:"M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0 M12 7v5l4 2",
   board:"M3 4h18v16H3z M9 4v16 M15 4v16 M5 8h2 M11 12h2 M17 8h2",
   people:"M15 21v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a4 4 0 0 1 0 7 M18 14q4 1 4 7",
@@ -90,12 +91,12 @@ function navigate(target,pid=0){
 }
 function render(){
   const isAdmin=data.user.role==="admin", write=data.user.role!=="viewer";
-  const screens=[...data.states.slice(0,3),"Integrações","Acessos","Kanban",...data.states.slice(3),"Central de SLA"];
-  const pages=[0,5,SLA,1,6,7,2,8,...(isAdmin?[3,4]:[])];
+  const screens=[...data.states.slice(0,3),"Integrações","Acessos","Kanban",...data.states.slice(3),"Central de SLA","Revisar categorias"];
+  const pages=[0,5,SLA,REVIEW,1,6,7,2,8,...(isAdmin?[3,4]:[])];
   if(!pages.includes(page))page=0;
   const nav=pages.map(i=>button("nav:"+i,
-    icon(["inbox","progress","check","plug","people","board","progress","check","check","clock"][i])+screens[i]+
-    (i===SLA && data.tickets.some(t=>t.sla.escalated)?`<span class="count sla-breached">${data.tickets.filter(t=>t.sla.escalated).length}</span>`:statesByPage[i]===undefined?"":`<span class="count">${data.tickets.filter(t=>t.state===statesByPage[i]).length}</span>`),page===i?"active":"")).join("");
+    icon(["inbox","progress","check","plug","people","board","progress","check","check","clock","review"][i])+screens[i]+
+    (i===REVIEW?`<span class="count">${data.tickets.filter(needsReview).length}</span>`:i===SLA && data.tickets.some(t=>t.sla.escalated)?`<span class="count sla-breached">${data.tickets.filter(t=>t.sla.escalated).length}</span>`:statesByPage[i]===undefined?"":`<span class="count">${data.tickets.filter(t=>t.state===statesByPage[i]).length}</span>`),page===i?"active":"")).join("");
   const products=data.products.map(p=>button("product:"+p.id,logo(p)+
     `<span class="trunc">${esc(p.name)}</span><span class="count">${data.tickets.filter(t=>t.product===p.id && (page===SLA?t.sla.resolved_at==null:workPage()?inView(t):t.state===0)).length}</span>`,
     "product "+(product===p.id?"active":""))).join("");
@@ -109,7 +110,7 @@ function render(){
     <strong>${screens[page]}</strong>
     <button class="sync" aria-label="Atualizar fila" data-action="refresh">${icon("refresh")}<span class="hide">Atualizar fila</span></button>${themeSwitch()}</header>
     <section class="${page===BOARD?"board-page":""}"><div class="flex between"><div><h1>${product&&page!==SLA?esc(findProduct(product).name):screens[page]}</h1>
-    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Conecte softwares e acompanhe os envios pela API.","Convide pessoas e controle as permissões da equipe.",write?"Arraste para mudar a etapa ou abra o card para responder.":"Abra um card para consultar o histórico.","Acompanhe os pedidos de informação enviados.","Confira as correções antes de resolver.","Consulte ou reabra atendimentos concluídos.","Monitore a primeira resposta e a resolução por equipe e software."][page]}</p></div>
+    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Conecte softwares e acompanhe os envios pela API.","Convide pessoas e controle as permissões da equipe.",write?"Arraste para mudar a etapa ou abra o card para responder.":"Abra um card para consultar o histórico.","Acompanhe os pedidos de informação enviados.","Confira as correções antes de resolver.","Consulte ou reabra atendimentos concluídos.","Monitore a primeira resposta e a resolução por equipe e software.","Confirme ou corrija sugestões incertas de chamados abertos."][page]}</p></div>
     ${page===SLA?(isAdmin?button("sla-config","Regras de SLA","primary"):""):page===4?button("invite",icon("plus")+"Convidar","primary"):!write || (!isAdmin&&!data.products.length)?"":page===3 || !data.products.length?button("add",icon("plus")+"Novo software","primary"):button("new",icon("plus")+"Novo chamado","primary")}</div>
     ${page===SLA?slaCenter():page===4?people():page===3?integrations():`<div class="tabs"></div><div class="tools">
     <label class="search">${icon("search")}<input id="search" type="search" aria-label="Buscar chamados" placeholder="Buscar por título, resumo ou ID" value="${esc(query)}"><kbd>/</kbd></label>
@@ -143,7 +144,7 @@ function cards(){
       <span class="meta">${logo(p)}<b class="trunc">${esc(p.name)}</b>
       <span class="trunc">#${esc(t.external_id)}</span><span class="hide">· ${esc(t.category)}</span> ·<time title="${date(t.created)}">${age(t.created)}</time>
       <span class="pill p${t.level}">${icon("p"+t.level)}${data.priorities[t.level]}</span></span>
-      <h2>${esc(t.title)}</h2><p>${esc(t.summary)}</p>${attributes(t)}${icon("down")}</button>
+      ${page===REVIEW?`<small>${labels[t.state]} · Sugestão local · ${esc(t.category)}</small>`:""}<h2>${esc(t.title)}</h2><p>${esc(t.summary)}</p>${attributes(t)}${icon("down")}</button>
       ${open?details(t):""}</article>`;
   }).join("") || `<div class="box empty"><h2>${data.products.length?"Nenhum chamado nesta seleção":"Conecte seu primeiro software"}</h2>
     <p>${data.products.length?"Os chamados que atenderem aos filtros aparecerão aqui.":"Cadastre o software para receber chamados pela API ou lançar manualmente."}</p>
@@ -160,7 +161,8 @@ function details(t){
       <div class="sla-pair">${slaGoal(t.sla,"response")}${slaGoal(t.sla,"resolution")}</div>
       <small>Horas corridas. Reabrir reinicia apenas o prazo de resolução.</small></div>`:""}
     <h3>Relato original</h3><p>${esc(x.description)}</p>
-    <p>Categoria sugerida · ${esc(a.category)}${a.uncertain?" (revisar)":""}<br>
+    <p>${t.reviewed?`Categoria revisada · <strong>${esc(t.category)}</strong><br>`:""}
+    Sugestão original · ${esc(a.category)}${t.uncertain?" (revisar)":""}<br>
     Tipo · ${kind[x.kind]} &nbsp; Alcance · ${impact[x.impact]} &nbsp; Bloqueio · ${yes(x.blocked)}<br>
     Alternativa · ${yes(x.workaround)} &nbsp; Risco · ${risk[x.risk]}</p>
     <section class="related-tickets" aria-label="Chamados semelhantes">
@@ -185,19 +187,22 @@ function showKey(key){
   show("Chave de integração",`<p>Copie agora e guarde no servidor do software. Esta chave não será exibida novamente.</p>
     <pre id="secret">${esc(key)}</pre>${button("copy","Copiar chave","primary")}`);
 }
-function createForm(){
+function createForm(preview=false){
   const select=(name,label,items)=>`<label>${label}<select name="${name}">${Object.entries(items).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>`;
   const bool={"unknown":"Não informado",true:"Sim",false:"Não"};
-  show("Novo chamado",`<form id="manual"><label>Software<select name="product">${data.products.map(p=>`<option value="${p.id}" ${p.id===product?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+  show(preview?"Testar triagem local":"Novo chamado",`<form id="${preview?"preview":"manual"}">
+    ${preview?"<p>Use um exemplo fictício. O teste não cria chamado nem inicia o SLA.</p>":`<label>Software<select name="product">${data.products.map(p=>`<option value="${p.id}" ${p.id===product?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>`}
     <label>Título<input name="title" required minlength="3" maxlength="160"></label>
     <label>Descrição<textarea name="description" rows="4" required minlength="5" maxlength="12000"></textarea></label>
     <div class="grid">${select("kind","Tipo",kind)}${select("impact","Alcance",impact)}
     ${select("blocked","Bloqueia o uso?",bool)}${select("workaround","Existe alternativa?",bool)}</div>
-    ${select("risk","Risco",risk)}<div class="error"></div><button class="primary">Criar chamado</button></form>`);
+    ${select("risk","Risco",risk)}<div class="error"></div><button class="primary">${preview?"Analisar exemplo":"Criar chamado"}</button>
+    ${preview?'<div id="prediction" aria-live="polite"></div>':""}</form>`);
 }
 async function action(value){
   const [cmd,raw]=value.split(":"),id=Number(raw);
   switch(cmd){
+    case "preview": createForm(true);break;
     case "sla-config": slaSettings();break;
     case "sla-filter": slaFilter=id;limit=25;render();break;
     case "sla-more": limit+=25;render();break;
@@ -321,6 +326,10 @@ document.addEventListener("submit",async event=>{
   const payload=Object.fromEntries(new FormData(form));
   submit.disabled=true;
   try{
+    if(["manual","preview"].includes(form.id)){
+      for(const field of ["blocked","workaround"]) payload[field]=payload[field]==="unknown"?null:payload[field]==="true";
+      if(form.id==="preview")return await previewTicket(form,payload);
+    }
     if(form.id==="sla-rules")await saveRules(form,payload);
     if(form.id==="login")return await authenticate(form,payload,submit);
     if(form.id==="check")return await verifyKey(form,payload);
@@ -331,7 +340,6 @@ document.addEventListener("submit",async event=>{
     }
     if(form.id==="manual"){
       const pid=payload.product;delete payload.product;
-      for(const field of ["blocked","workaround"]) payload[field]=payload[field]==="unknown"?null:payload[field]==="true";
       payload.external_id="M-"+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
       await api("manual/"+pid,"POST",payload);
       modal.close();navigate(0);message("Chamado criado");
@@ -339,7 +347,7 @@ document.addEventListener("submit",async event=>{
     if(form.id==="review"){
       const state=Number(payload.state);
       await api("tickets/"+form.dataset.ticket,"PATCH",{level:Number(payload.level),state,
-        version:expanded.version,note:payload.note,reply:payload.reply||"",
+        version:expanded.version,category:payload.category||null,note:payload.note,reply:payload.reply||"",
         owner:Number(payload.owner)||null,followup:payload.followup||""});
       if(modal.open)modal.close();
       expanded=null;message((payload.reply?.trim()?"Resposta publicada":"Revisão salva")+" · "+labels[state]);

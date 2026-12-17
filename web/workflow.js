@@ -1,10 +1,11 @@
 "use strict";
 // Índices 3 e 4 da navegação continuam reservados para integrações e contas.
-const BOARD=5, statesByPage={0:0,1:1,2:2,6:3,7:4,8:5};
+const REVIEW=10, BOARD=5, statesByPage={0:0,1:1,2:2,6:3,7:4,8:5};
 const columns=[0,1,3,4,2];
 const labels=["Triagem","Em andamento","Resolvidos","Aguardando retorno","Em validação","Encerrados"];
-const workPage=()=>page===BOARD || Object.prototype.hasOwnProperty.call(statesByPage,page);
-const inView=t=>page===BOARD?t.state!==5:t.state===statesByPage[page];
+const needsReview=t=>t.uncertain && ![2,5].includes(t.state);
+const workPage=()=>page===REVIEW || page===BOARD || Object.prototype.hasOwnProperty.call(statesByPage,page);
+const inView=t=>page===REVIEW?needsReview(t):page===BOARD?t.state!==5:t.state===statesByPage[page];
 const canEdit=()=>data.user.role!=="viewer";
 const currentAgent=t=>data.agents.find(a=>a.id===t.owner);
 const byId=id=>data.tickets.find(t=>t.id===id);
@@ -25,6 +26,7 @@ function attributes(t){
   const agent=currentAgent(t);
   return `<span class="assignment">\n    ${slaBadge(t)}
     <span>${icon("people")} ${agent?esc(agent.name):"Sem responsável"}</span>
+    ${needsReview(t)?'<span class="sla-badge sla-warning">Revisar categoria</span>':""}
     ${t.followup?`<span class="${isLate(t)?"danger":""}">Retorno ${t.followup.split("-").reverse().join("/")}</span>`:""}
     ${t.last_sender==="requester" && t.state!==5?'<span class="incoming">Retorno recebido</span>':""}
     </span>`;
@@ -61,6 +63,11 @@ function reviewForm(t){
       <label>Prioridade<select name="level">${options(data.priorities,t.level)}</select></label>
       <label>Próxima etapa<select name="state">${steps.map(s=>`<option value="${s}">${s===1 && [2,5].includes(t.state)?"Reabrir · Em andamento":labels[s]}</option>`).join("")}</select></label>
     </div>
+    <label>Revisão da categoria
+      <select name="category"><option value="">Manter ${esc(t.category)}${t.reviewed?" · revisada":" sem confirmar"}</option>
+        ${categories.slice(1).map(c=>`<option value="${c}">${c===t.category?"Confirmar":"Alterar para"} · ${c}</option>`).join("")}
+      </select>
+    </label>
     <label>Nota interna<textarea name="note" maxlength="1200" placeholder="Visível só para a equipe. Obrigatória ao mudar a prioridade."></textarea></label>
     <div class="error" role="alert"></div>
     <div class="choices">

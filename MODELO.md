@@ -37,28 +37,18 @@ No Linux ou macOS
 
 ## Modelo e dados
 
-1. `dados/treino.csv` contém **80 exemplos sintéticos**, 20 por categoria. `dados/teste.csv` reserva outros **32 textos**, oito por categoria. Os dados são fictícios e escritos em português.
-2. O pipeline gera pesos TF-IDF para palavras individuais e pares de palavras, com normalização de acentos. O vocabulário e seus pesos são aprendidos só com os textos de treino.
-3. A regressão logística estima a categoria. Para a avaliação, o modelo é comparado a uma referência que sempre prevê a classe mais frequente do treino.
-4. A avaliação valida que nenhum texto idêntico após normalização aparece nos dois conjuntos. O foco é medir o desempenho neste conjunto sintético e mostrar como inspecionar os erros.
+O conjunto de treino contém 112 relatos sintéticos, 28 por categoria. O classificador combina TF-IDF de palavras e pares de palavras com sequências de 3 a 5 caracteres dentro de cada palavra. A regressão logística estima a categoria. A pontuação bruta inferior a 0,45 sinaliza uma sugestão incerta.
 
-## Resultados no teste
+## Resultados reproduzíveis
 
-| Método | Acurácia |
-| --- | ---: |
-| Referência de classe mais frequente | 25,0% |
-| TF-IDF + regressão logística | **90,6%** |
+| Amostra sintética | Comando | Acertos | F1 macro |
+| --- | --- | ---: | ---: |
+| Original, usada para identificar lacunas | `python classificador.py avaliar` | 32/32 | 1,000 |
+| Adicional, fora do treino | `python classificador.py validar` | 23/24 | 0,958 |
 
-O modelo classificou **29 de 32** chamados corretamente e obteve **F1 macro de 0,905**. Na matriz, as linhas são as categorias reais e as colunas são as previsões.
+A versão anterior acertava 29 dos 32 casos originais. Esses erros orientaram a expansão dos exemplos de treino e a primeira amostra serve como teste de regressão. Na segunda amostra, um débito após cancelamento foi classificado como erro em vez de cobrança. Os resultados medem apenas a classificação de categoria em relatos fictícios. A equipe precisa validar o desempenho em uso real.
 
-| Real / Prevista | Acesso | Cobrança | Erro | Solicitação |
-| --- | ---: | ---: | ---: | ---: |
-| Acesso | 6 | 2 | 0 | 0 |
-| Cobrança | 0 | 7 | 1 | 0 |
-| Erro | 0 | 0 | 8 | 0 |
-| Solicitação | 0 | 0 | 0 | 8 |
-
-Dois chamados de acesso com termos pouco representados no treino, como “sessão” e “credenciais”, foram classificados como cobrança. Um chamado sobre o valor de uma parcela caiu em Erro. A amostra pequena e sintética limita o resultado a este experimento. Uma avaliação com chamados reais anonimizados permitiria medir a qualidade em condições de uso.
+As confirmações e correções da equipe ficam separadas do modelo. O sistema preserva a sugestão original e não treina automaticamente com relatos de clientes.
 
 ## Testes
 
