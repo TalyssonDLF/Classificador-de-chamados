@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Annotated
 
 import httpx
+from portal.guards import Guard
+
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -100,13 +102,7 @@ async def invalid(request, exc):
     return JSONResponse({"detail": "Verifique os campos obrigatórios e formatos em " + fields}, 422)
 
 
-@app.middleware("http")
-async def secure(request, call_next):
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
+app.add_middleware(Guard)
 
 
 def token(authorization: Annotated[str | None, Header()] = None):

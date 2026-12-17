@@ -392,3 +392,13 @@ nav button.active{box-shadow:inset 3px 0 var(--accent)}
   .sla-row,.sla-stats button{padding:12px}
   .sla-grid{font-size:12px}
 }
+
+.entry>.download-link{margin-top:22px}
+.bottom .link{display:flex;padding:7px 10px;min-height:36px}
+.bottom .account-security{margin-bottom:12px}
+.platforms{display:grid;gap:10px;margin:20px 0}
+.platforms a{display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:12px;padding:15px;text-decoration:none;background:var(--over);font-size:16px}
+.platforms a:hover{background:var(--tint);border-color:var(--accent)}
+.platforms svg{width:22px;height:22px}
+.platforms small{display:block;font-size:13px;font-weight:400;margin-top:3px;color:var(--mute)}
+.platforms~p{margin:12px 0}

@@ -45,7 +45,7 @@ function login(reason="",mode="login"){
     <div class="error" role="alert">${esc(reason)}</div>
     <button class="primary">${creating?"Criar conta e entrar":"Entrar"} ${icon("right")}</button>
     ${creating?button("back","Voltar ao login","link"):`<details><summary>Precisa de acesso?</summary><p>Peça um convite ao administrador. Se esqueceu sua senha, peça um novo link de ativação.</p></details>`}
-    </form></div></div>`;
+    </form>${downloadLink()}</div></div>`;
   if(setup && setupCode) $('[name="code"]').value=setupCode;
 }
 async function authenticate(form,payload,submit){
@@ -99,4 +99,28 @@ function manage(uid){
     ${button("reset:"+uid,u.enabled?"Gerar novo link de ativação":"Reativar com novo convite")}
     ${u.enabled?button("disable:"+uid,"Suspender acesso","secondary danger"):""}
     <p>As alterações encerram as sessões desta conta. Um novo link invalida a senha anterior.</p></div>`);
+}
+
+function securityForm(){
+  show("Segurança da conta",`<form id="security">
+    <p>Trocar a senha encerra as outras sessões. Você continua conectado neste dispositivo.</p>
+    <label>Senha atual<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label>
+    <label>Nova senha<input name="new_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Pelo menos 12 caracteres"></label>
+    <label>Confirme a nova senha<input name="confirmation" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+    <div class="error" role="alert"></div><button class="primary">Alterar senha</button>
+    <hr>${button("logout-all","Sair de todos os dispositivos","secondary danger")}
+    <small>Esta opção também encerra a sessão atual.</small></form>`);
+}
+function downloadLink(){
+  return window.nexoDesktop?"":button("downloads",icon("download")+"Baixar Nexo","link download-link");
+}
+function downloadDialog(){
+  show("Baixar Nexo",`<p>Versão 1.0.0 · Use a mesma conta e os mesmos chamados do site. Requer internet.</p>
+    <div class="platforms">
+      <a download href="/downloads/Nexo-1.0.0-Windows-x64.exe">${icon("download")}<span>Windows 10 e 11<small>Instalador EXE · x64 · requer WebView2</small></span></a>
+      <a download href="/downloads/Nexo-1.0.0-macOS-arm64.zip">${icon("download")}<span>macOS · Apple Silicon<small>ZIP · Mac com chip M1 ou posterior</small></span></a>
+    </div>
+    <p>No Windows, execute o instalador. No Mac, extraia o ZIP e mova Nexo para Aplicativos.</p>
+    <p>Versão de teste sem assinatura de distribuidor. Se o sistema bloquear a abertura, use a versão web.</p>
+    <a href="/downloads/SHA256SUMS.txt" download>Baixar códigos de verificação SHA-256</a>`);
 }

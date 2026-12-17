@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
+if __package__:
+    from .guards import Guard
+else:
+    from guards import Guard
+
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -32,14 +37,7 @@ class Form(BaseModel):
     workaround: bool | None
 
 
-@app.middleware("http")
-async def headers(request, call_next):
-    response = await call_next(request)
-    response.headers.update({
-        "Cache-Control":"no-store", "Referrer-Policy":"no-referrer",
-        "Content-Security-Policy":"default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-        "X-Content-Type-Options":"nosniff"})
-    return response
+app.add_middleware(Guard)
 
 
 @app.exception_handler(RequestValidationError)

@@ -45,3 +45,4 @@ summary{cursor:pointer;color:var(--blue);font-weight:600}
 #feedback-error,#lookup-error{color:var(--blue)}
 #lookup-error:empty{display:none}
 #feedback button{margin:0 4px 6px 0}
+header a{color:inherit;text-decoration:none}

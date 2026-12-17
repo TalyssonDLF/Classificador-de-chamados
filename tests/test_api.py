@@ -343,3 +343,50 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(detail["analysis"]["category"],original)
         self.assertIn("Categoria alterada",detail["events"][1]["note"])
         self.assertIn("Categoria confirmada",detail["events"][2]["note"])
+
+    def test_guards(self):
+        from portal.guards import MAX_BYTES
+        for headers in [{"Origin":"https://other.example"}, {"Sec-Fetch-Site":"cross-site"}]:
+            r=self.client.post("/api/auth/logout",headers=self.admin | headers)
+            self.assertEqual(r.status_code,403)
+            self.assertEqual(r.headers["X-Frame-Options"],"DENY")
+        self.assertEqual(self.client.post("/api/auth/logout", headers=self.admin,content="x").status_code,415)
+        too_big = self.client.post("/api/auth/logout", headers=self.admin,
+                                   content=iter([b"x"*MAX_BYTES,b"y"]))
+        self.assertEqual(too_big.status_code,413)
+        self.assertEqual(self.client.get("/api/queue",headers=self.admin).status_code,200)
+        self.assertEqual(self.client.get("/").headers["Referrer-Policy"],"no-referrer")
+
+    def test_change_password_and_revoke_sessions(self):
+        cookie="nexo_session"
+        first=self.client.cookies.get(cookie)
+        login={"email":"admin@example.org","password":"Senha teste 12345"}
+        self.client.post("/api/auth/login",headers=self.admin,json=login).raise_for_status()
+        old=self.client.cookies.get(cookie)
+        change={"current_password":"wrong","new_password":"Diferente segura 42!"}
+        self.assertEqual(self.client.post("/api/auth/password",headers=self.admin,json=change).status_code,403)
+        change["current_password"]=login["password"]
+        self.client.post("/api/auth/password",headers=self.admin,json=change).raise_for_status()
+        self.assertNotEqual(old,self.client.cookies.get(cookie))
+        self.client.get("/api/queue",headers=self.admin).raise_for_status()
+        with database() as db:
+            from accounts import digest
+            for token in [first,old]:
+                self.assertIsNone(db.execute("SELECT 1 FROM sessions WHERE digest=?",(digest(token),)).fetchone())
+        self.assertEqual(self.client.post("/api/auth/login",headers=self.admin,json=login).status_code,401)
+        login["password"]=change["new_password"]
+        self.client.post("/api/auth/login",headers=self.admin,json=login).raise_for_status()
+        self.client.post("/api/auth/logout-all",headers=self.admin).raise_for_status()
+        with database() as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM sessions").fetchone())
+
+    def test_installers(self):
+        from hashlib import sha256
+        manifest=self.client.get("/downloads/SHA256SUMS.txt").raise_for_status().text.splitlines()
+        self.assertEqual(len(manifest),2)
+        for line in manifest:
+            expected,name=line.split()
+            content=self.client.get("/downloads/"+name).raise_for_status().content
+            self.assertEqual(sha256(content).hexdigest(),expected)
+            self.assertTrue(content.startswith(b"MZ" if name.endswith(".exe") else b"PK"))
+        self.assertIn("image/svg+xml",self.client.get("/favicon.svg").headers["content-type"])

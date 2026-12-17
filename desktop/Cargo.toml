@@ -1,0 +1,15 @@
+[package]
+name = "nexo"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[profile.release]
+strip = true
+panic = "abort"
+opt-level = "s"
+lto = true
+
+[dependencies]
+wry = {version = "0.53", default-features=false}
+tao = "0.34"

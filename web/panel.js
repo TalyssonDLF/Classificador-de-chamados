@@ -6,6 +6,7 @@ const esc = value => String(value).replace(/[&<>"']/g, c =>
 
 const paths = {
   review:"M4 3h13v9M4 3v18h8M7 7h7M7 11h4M14 17l3 3 5-7",
+  download:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
   clock:"M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0 M12 7v5l4 2",
   board:"M3 4h18v16H3z M9 4v16 M15 4v16 M5 8h2 M11 12h2 M17 8h2",
   people:"M15 21v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a4 4 0 0 1 0 7 M18 14q4 1 4 7",
@@ -103,7 +104,7 @@ function render(){
   app.innerHTML=`<aside>${brand}<div class="caption">Atendimento</div><nav>${nav}</nav>
     <hr><div class="caption">Softwares</div>${products}
     ${isAdmin?button("add",icon("plus")+"Adicionar software","product"):""}
-    <div class="bottom"><div class="account"><span class="avatar">${esc(data.user.name[0].toUpperCase())}</span><div class="trunc">${esc(data.user.name)}<br><small>${profiles[data.user.role]}</small></div>
+    <div class="bottom">${downloadLink()}${button("security","Segurança da conta","link account-security")}<div class="account"><span class="avatar">${esc(data.user.name[0].toUpperCase())}</span><div class="trunc">${esc(data.user.name)}<br><small>${profiles[data.user.role]}</small></div>
     <button aria-label="Sair" title="Sair" data-action="exit">${icon("exit")}</button></div></div></aside>
     <main><header><button class="mobile" aria-label="Menu" data-action="menu">${icon("menu")}</button>
     <span class="hide">Atendimento</span><span class="hide">${icon("right")}</span>
@@ -206,6 +207,10 @@ async function action(value){
     case "sla-config": slaSettings();break;
     case "sla-filter": slaFilter=id;limit=25;render();break;
     case "sla-more": limit+=25;render();break;
+    case "security": securityForm();break;
+    case "downloads": downloadDialog();break;
+    case "logout-all":
+      await api("auth/logout-all","POST");login("Todas as sessões foram encerradas.");break;
     case "exit": await api("auth/logout","POST");login();break;
     case "reveal":{
       const field=$(".pass input");
@@ -222,7 +227,7 @@ async function action(value){
       if(result.code)invitation(result.code);else modal.close();
       await reload();break;
     }
-    case "portal":await launchPortal(true);break;
+    case "portal":await launchPortal(!window.nexoDesktop);break;
     case "check":checkForm(id);break;
     case "snippet":case "endpoint":{
       const el=$("#"+cmd);
@@ -331,6 +336,12 @@ document.addEventListener("submit",async event=>{
       if(form.id==="preview")return await previewTicket(form,payload);
     }
     if(form.id==="sla-rules")await saveRules(form,payload);
+    if(form.id==="security"){
+      if(payload.confirmation!==payload.new_password)throw Error("A confirmação da senha não confere.");
+      delete payload.confirmation;
+      await api("auth/password","POST",payload);
+      modal.close();message("Senha alterada. Outras sessões encerradas.");return;
+    }
     if(form.id==="login")return await authenticate(form,payload,submit);
     if(form.id==="check")return await verifyKey(form,payload);
     if(form.id==="invite")invitation((await api("accounts","POST",payload)).code);

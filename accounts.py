@@ -90,6 +90,9 @@ def editor(user=Depends(current)):
 def issue(db, response, uid):
     sid = secrets.token_urlsafe(32)
     db.execute("DELETE FROM sessions WHERE expires<=?", (now(),))
+    db.execute("""DELETE FROM sessions WHERE account_id=? AND digest NOT IN (
+                  SELECT digest FROM sessions WHERE account_id=?
+                  ORDER BY expires DESC,digest DESC LIMIT 4)""", (uid,uid))
     db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(sid), uid, now()+TTL))
     response.set_cookie(COOKIE, sid, httponly=True, secure=bool(os.getenv("RENDER") or
                         os.getenv("DATABASE_URL") and not os.getenv("TEST_PG_URL")),
@@ -174,6 +177,39 @@ def logout(request: Request, response: Response):
         db.execute("DELETE FROM sessions WHERE digest=?", (digest(request.cookies.get(COOKIE,"")),))
     response.delete_cookie(COOKIE)
     return {"ok": True}
+
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
+@router.post("/auth/password")
+def change_password(item: PasswordChange, request: Request, response: Response, user=Depends(current)):
+    limit(request, user["email"])
+    if len(item.new_password.strip()) < 12 or item.current_password == item.new_password:
+        raise HTTPException(422, "Use uma senha diferente com pelo menos 12 caracteres.")
+    with database() as db:
+        db.begin(write=True)
+        row = db.locked("SELECT secret FROM accounts WHERE id=? AND enabled=1", (user["id"],)).fetchone()
+        if not row or not row["secret"]:
+            raise HTTPException(401, "Entre novamente.")
+        salt, expected = row["secret"].split(".")
+        if not secrets.compare_digest(slow_hash(item.current_password, salt), expected):
+            raise HTTPException(403, "Senha atual incorreta.")
+        db.execute("UPDATE accounts SET secret=?,invitation=NULL,deadline=NULL WHERE id=?",
+                   (encode(item.new_password), user["id"]))
+        db.execute("DELETE FROM sessions WHERE account_id=?", (user["id"],))
+        return issue(db, response, user["id"])
+
+
+@router.post("/auth/logout-all")
+def logout_all(response: Response, user=Depends(current)):
+    with database() as db:
+        db.execute("DELETE FROM sessions WHERE account_id=?", (user["id"],))
+    response.delete_cookie(COOKIE)
+    return {"ok":True}
 
 
 def team(db):

@@ -17,6 +17,12 @@ def exercise(browser, width):
     page.set_default_timeout(6000)
     page.emulate_media(color_scheme="light", reduced_motion="reduce" if width<980 else "no-preference")
     page.goto(base)
+    page.click('[data-action=downloads]')
+    assert page.locator('.platforms a[download]').count()==2
+    with page.expect_download() as download:
+        page.locator('.platforms a').first.click()
+    assert download.value.suggested_filename.endswith('.exe')
+    page.click('[data-action=close]')
     page.click('[data-theme-switch]')
     page.reload()
     assert page.locator("html").get_attribute("data-theme")=="dark"
@@ -143,6 +149,17 @@ def exercise(browser, width):
     viewer.locator('.card').first.click()
     viewer.wait_for_selector('.reading')
     assert not viewer.locator('#review').count()
+    if width<980:
+        viewer.click('.mobile')
+    viewer.click('[data-action=security]')
+    viewer.fill('[name=current_password]','Teste acesso 1234')
+    viewer.fill('[name=new_password]','Nova senha de teste 567')
+    viewer.fill('[name=confirmation]','Nova senha de teste 567')
+    viewer.click('#security .primary')
+    viewer.wait_for_selector('text=Senha alterada')
+    viewer.click('[data-action=security]')
+    viewer.click('[data-action=logout-all]')
+    viewer.wait_for_selector('#login')
     viewer.close()
     assert not errors, errors
     page.close()
