@@ -33,13 +33,21 @@ def priority(ticket, text):
              "financial": "Risco financeiro"}
     if ticket.risk in risks:
         return 0, risks[ticket.risk] + " informado na origem. Verifique o alcance imediatamente."
-    if re.search(r"vazamento|dados (de outr|expostos)|perda de dados|cobranca (duplicada|em dobro)|cobrou duas vezes|acesso indevido", plain):
+    # Ignore negações explícitas sem ocultar riscos em outras orações.
+    signals = re.sub(r"\b(?:sem|nao (?:ha|houve|existe|ocorreu)) (?:nenhum[a]? )?"
+                     r"(?:vazamento(?: de dados)?|perda de dados|cobranca (?:duplicada|em dobro)|"
+                     r"acesso indevido|dados expostos)\b", "", plain)
+    if re.search(r"\b(?:vazamento|dados (?:de outr\w*|expostos)|perda de dados|"
+                 r"cobranca (?:duplicada|em dobro)|cobrou duas vezes|acesso indevido)\b", signals):
         return 0, "O texto sugere exposição ou perda de dados ou cobrança indevida. Confirme o risco."
     blocked = ticket.blocked
     if blocked is None:
-        blocked = bool(re.search(r"fora do ar|indisponivel|ninguem consegue|nao (consigo|conseguem)|impede|bloqueia|parou de funcionar", plain))
+        signals = re.sub(r"\bnao (?:esta (?:fora do ar|indisponivel)|impede|bloqueia)\b", "", signals)
+        blocked = bool(re.search(r"\b(?:fora do ar|indisponivel|ninguem consegue|"
+                                 r"nao (?:consigo|consegue|conseguem|conseguimos)|impede|"
+                                 r"bloqueia|parou de funcionar)\b", signals))
     widespread = ticket.impact in ("all", "group") or (
-        ticket.impact == "unknown" and re.search(r"todos|ninguem|geral|fora do ar", plain))
+        ticket.impact == "unknown" and re.search(r"\b(?:todos|ninguem|geral|fora do ar)\b", signals))
     if blocked and widespread and ticket.workaround is not True:
         return 0, "Há sinais de bloqueio coletivo e nenhuma alternativa foi confirmada."
     if blocked:

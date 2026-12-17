@@ -5,6 +5,7 @@ const esc = value => String(value).replace(/[&<>"']/g, c =>
   ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
 
 const paths = {
+  clock:"M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0 M12 7v5l4 2",
   board:"M3 4h18v16H3z M9 4v16 M15 4v16 M5 8h2 M11 12h2 M17 8h2",
   people:"M15 21v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a4 4 0 0 1 0 7 M18 14q4 1 4 7",
   sun:"M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5",
@@ -77,26 +78,26 @@ async function reload(background=false){
   const id=++request;
   const fresh=await api("queue");
   if(id!==request || !data) return;
-  if(background && (expanded || modal.open || $("aside.open") || document.activeElement.matches("input,select,textarea,button"))) return;
+  if(background && (expanded || modal.open || $("aside.open") || document.activeElement.matches("input,select,textarea,button") && page!==SLA)) return;
   if(background && JSON.stringify(data)===JSON.stringify(fresh)) return;
   data=fresh;
   render();
 }
 function navigate(target,pid=0){
-  ownerFilter="all";page=target;product=pid;level=-1;query="";category=0;order=0;limit=25;expanded=null;
+  slaFilter=0;ownerFilter="all";page=target;product=pid;level=-1;query="";category=0;order=0;limit=25;expanded=null;
   render();
   window.scrollTo(0,0);
 }
 function render(){
   const isAdmin=data.user.role==="admin", write=data.user.role!=="viewer";
-  const screens=[...data.states.slice(0,3),"Integrações","Acessos","Kanban",...data.states.slice(3)];
-  const pages=[0,5,1,6,7,2,8,...(isAdmin?[3,4]:[])];
+  const screens=[...data.states.slice(0,3),"Integrações","Acessos","Kanban",...data.states.slice(3),"Central de SLA"];
+  const pages=[0,5,SLA,1,6,7,2,8,...(isAdmin?[3,4]:[])];
   if(!pages.includes(page))page=0;
   const nav=pages.map(i=>button("nav:"+i,
-    icon(["inbox","progress","check","plug","people","board","progress","check","check"][i])+screens[i]+
-    (statesByPage[i]===undefined?"":`<span class="count">${data.tickets.filter(t=>t.state===statesByPage[i]).length}</span>`),page===i?"active":"")).join("");
+    icon(["inbox","progress","check","plug","people","board","progress","check","check","clock"][i])+screens[i]+
+    (i===SLA && data.tickets.some(t=>t.sla.escalated)?`<span class="count sla-breached">${data.tickets.filter(t=>t.sla.escalated).length}</span>`:statesByPage[i]===undefined?"":`<span class="count">${data.tickets.filter(t=>t.state===statesByPage[i]).length}</span>`),page===i?"active":"")).join("");
   const products=data.products.map(p=>button("product:"+p.id,logo(p)+
-    `<span class="trunc">${esc(p.name)}</span><span class="count">${data.tickets.filter(t=>t.product===p.id && (workPage()?inView(t):t.state===0)).length}</span>`,
+    `<span class="trunc">${esc(p.name)}</span><span class="count">${data.tickets.filter(t=>t.product===p.id && (page===SLA?t.sla.resolved_at==null:workPage()?inView(t):t.state===0)).length}</span>`,
     "product "+(product===p.id?"active":""))).join("");
   app.innerHTML=`<aside>${brand}<div class="caption">Atendimento</div><nav>${nav}</nav>
     <hr><div class="caption">Softwares</div>${products}
@@ -107,10 +108,10 @@ function render(){
     <span class="hide">Atendimento</span><span class="hide">${icon("right")}</span>
     <strong>${screens[page]}</strong>
     <button class="sync" aria-label="Atualizar fila" data-action="refresh">${icon("refresh")}<span class="hide">Atualizar fila</span></button>${themeSwitch()}</header>
-    <section class="${page===BOARD?"board-page":""}"><div class="flex between"><div><h1>${product?esc(findProduct(product).name):screens[page]}</h1>
-    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Conecte softwares e acompanhe os envios pela API.","Convide pessoas e controle as permissões da equipe.",write?"Arraste para mudar a etapa ou abra o card para responder.":"Abra um card para consultar o histórico.","Acompanhe os pedidos de informação enviados.","Confira as correções antes de resolver.","Consulte ou reabra atendimentos concluídos."][page]}</p></div>
-    ${page===4?button("invite",icon("plus")+"Convidar","primary"):!write || (!isAdmin&&!data.products.length)?"":page===3 || !data.products.length?button("add",icon("plus")+"Novo software","primary"):button("new",icon("plus")+"Novo chamado","primary")}</div>
-    ${page===4?people():page===3?integrations():`<div class="tabs"></div><div class="tools">
+    <section class="${page===BOARD?"board-page":""}"><div class="flex between"><div><h1>${product&&page!==SLA?esc(findProduct(product).name):screens[page]}</h1>
+    <p>${["Revise os chamados e defina o que corrigir primeiro.","Acompanhe as correções em curso.","Consulte o histórico de correções.","Conecte softwares e acompanhe os envios pela API.","Convide pessoas e controle as permissões da equipe.",write?"Arraste para mudar a etapa ou abra o card para responder.":"Abra um card para consultar o histórico.","Acompanhe os pedidos de informação enviados.","Confira as correções antes de resolver.","Consulte ou reabra atendimentos concluídos.","Monitore a primeira resposta e a resolução por equipe e software."][page]}</p></div>
+    ${page===SLA?(isAdmin?button("sla-config","Regras de SLA","primary"):""):page===4?button("invite",icon("plus")+"Convidar","primary"):!write || (!isAdmin&&!data.products.length)?"":page===3 || !data.products.length?button("add",icon("plus")+"Novo software","primary"):button("new",icon("plus")+"Novo chamado","primary")}</div>
+    ${page===SLA?slaCenter():page===4?people():page===3?integrations():`<div class="tabs"></div><div class="tools">
     <label class="search">${icon("search")}<input id="search" type="search" aria-label="Buscar chamados" placeholder="Buscar por título, resumo ou ID" value="${esc(query)}"><kbd>/</kbd></label>
     ${workFilter()}<label>${icon("filter")}<select id="category" aria-label="Categoria">${options(categories,category)}</select></label>
     <label>${icon("sort")}<select id="order" aria-label="Ordenação">${options(["Prioridade","Mais recentes","Mais antigos"],order)}</select></label>
@@ -156,9 +157,8 @@ function details(t){
     ${a.explanation?`<p>${esc(a.explanation)}</p>`:""}
     <strong>Sugestão inicial · ${data.priorities[a.level]}</strong><p>${esc(a.reason)}</p></div>
     ${t.sla?`<div class="sla-detail"><h3>Prazos de atendimento</h3>
-      <p>Primeira resposta: ${new Date(t.sla.response_due*1000).toLocaleString("pt-BR")} · ${esc(t.sla.response_status)}</p>
-      <p>Resolução: ${new Date(t.sla.resolution_due*1000).toLocaleString("pt-BR")} · ${esc(t.sla.resolution_status)}</p>
-      <small>Horas corridas desde a abertura, sem pausa por etapa.</small></div>`:""}
+      <div class="sla-pair">${slaGoal(t.sla,"response")}${slaGoal(t.sla,"resolution")}</div>
+      <small>Horas corridas. Reabrir reinicia apenas o prazo de resolução.</small></div>`:""}
     <h3>Relato original</h3><p>${esc(x.description)}</p>
     <p>Categoria sugerida · ${esc(a.category)}${a.uncertain?" (revisar)":""}<br>
     Tipo · ${kind[x.kind]} &nbsp; Alcance · ${impact[x.impact]} &nbsp; Bloqueio · ${yes(x.blocked)}<br>
@@ -198,6 +198,9 @@ function createForm(){
 async function action(value){
   const [cmd,raw]=value.split(":"),id=Number(raw);
   switch(cmd){
+    case "sla-config": slaSettings();break;
+    case "sla-filter": slaFilter=id;limit=25;render();break;
+    case "sla-more": limit+=25;render();break;
     case "exit": await api("auth/logout","POST");login();break;
     case "reveal":{
       const field=$(".pass input");
@@ -228,7 +231,7 @@ async function action(value){
       else app.insertAdjacentHTML("beforeend",'<div class="shade" data-action="menu"></div>');
       break;
     case "nav": navigate(id);break;
-    case "product": navigate(workPage()?page:0,product===id?0:id);break;
+    case "product": navigate(workPage()||page===SLA?page:0,product===id?0:id);break;
     case "level": level=id;expanded=null;limit=25;cards();break;
     case "clear": navigate(page);break;
     case "more": limit+=25;cards();break;
@@ -257,7 +260,7 @@ async function action(value){
       break;
     }
     case "ticket":{
-      if(page===BOARD)return openSheet(id);
+      if(page===BOARD||page===SLA)return openSheet(id);
       const detail=expanded?.id===id?null:await api("tickets/"+id);
       if(detail && detail.version!==data.tickets.find(t=>t.id===id).version){
         expanded=null;await reload();message("Chamado atualizado. Abra novamente.");break;
@@ -299,6 +302,11 @@ document.addEventListener("keydown",event=>{
 });
 app.oninput=event=>{
   const {id,value}=event.target;
+  if(page===SLA && ["ownership","sla-product"].includes(id)){
+    if(id==="ownership")ownerFilter=value;
+    else product=Number(value);
+    limit=25;render();return;
+  }
   if(!["search","category","order","ownership"].includes(id))return;
   if(id==="search") query=value;
   if(id==="ownership")ownerFilter=value;
@@ -313,6 +321,7 @@ document.addEventListener("submit",async event=>{
   const payload=Object.fromEntries(new FormData(form));
   submit.disabled=true;
   try{
+    if(form.id==="sla-rules")await saveRules(form,payload);
     if(form.id==="login")return await authenticate(form,payload,submit);
     if(form.id==="check")return await verifyKey(form,payload);
     if(form.id==="invite")invitation((await api("accounts","POST",payload)).code);

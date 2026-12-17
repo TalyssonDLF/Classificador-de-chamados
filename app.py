@@ -22,7 +22,7 @@ from workflow import Feedback, Review, STEPS, conversation, revise, thread
 from accounts import admin, current, digest, editor, router, team
 from analysis_engine import PRIORITIES, STATES, Ticket, analyze, generate
 from ticket_insights import similar_tickets
-from sla import calculate, POLICY
+import sla
 
 WEB = Path(__file__).parent / "web"
 
@@ -32,6 +32,7 @@ def setup():
         raise RuntimeError("Defina ADMIN_TOKEN com pelo menos 24 caracteres.")
     with database() as db:
         db.initialize()
+        sla.initialize(db, STATES)
 
 
 def enabled():
@@ -153,6 +154,8 @@ def save(db, pid, ticket, created=None):
                       json.dumps(analysis), analysis["level"], "pending" if enabled() else "local"))
     row = db.execute("SELECT * FROM tickets WHERE product=? AND external_id=?",
                      (pid, ticket.external_id)).fetchone()
+    if cur.rowcount:
+        sla.start(db, row["id"], row["created"])
     if row["payload"] != payload:
         raise HTTPException(409, "Identificador já utilizado com outro conteúdo.")
     return dict(id=row["id"], priority=PRIORITIES[row["level"]], state=STATES[row["state"]],
@@ -218,24 +221,41 @@ def queue(user=Depends(current)):
                 product.update(stats.get(product["id"], {"total":0,"latest":None}))
         response_times = {r["ticket"]: r["first_at"] for r in db.execute(
             "SELECT ticket,MIN(created) AS first_at FROM messages WHERE sender='team' GROUP BY ticket")}
-        resolution_times = {r["ticket"]: r["first_at"] for r in db.execute(
-            "SELECT ticket,MIN(created) AS first_at FROM events WHERE note LIKE ? GROUP BY ticket",
-            ("%→ Resolvidos%",))}
+        policy = db.execute("SELECT * FROM sla_rules WHERE id=1").fetchone()
+        settings = json.loads(policy["settings"])
+        now = int(time.time())
         tickets = []
         agents = [dict(r) for r in db.execute("""SELECT id,name FROM accounts WHERE enabled=1
                   AND secret IS NOT NULL AND role!='viewer' ORDER BY name""")]
-        for row in db.execute("""SELECT t.*,tr.owner,tr.followup,r.ticket AS linked,
+        for row in db.execute("""SELECT t.*,c.started,c.resolved,c.settings,tr.owner,tr.followup,r.ticket AS linked,
               (SELECT m.sender FROM messages m WHERE m.ticket=t.id ORDER BY m.id DESC LIMIT 1) AS last_sender
-              FROM tickets t LEFT JOIN tracking tr ON tr.ticket=t.id LEFT JOIN receipts r ON r.ticket=t.id
+              FROM tickets t LEFT JOIN sla_clock c ON c.ticket=t.id LEFT JOIN tracking tr ON tr.ticket=t.id LEFT JOIN receipts r ON r.ticket=t.id
               ORDER BY t.level,t.created DESC,t.id DESC"""):
             payload = json.loads(row["payload"])
             analysis = json.loads(row["analysis"])
             tickets.append({k: row[k] for k in ("id","product","level","created","state","version","ai","owner","followup","linked","last_sender")}
                            | {k: payload[k] for k in ("external_id","title")}
                            | {k: analysis[k] for k in ("category","summary","uncertain")}
-                           | {"sla": calculate(row["created"], row["level"],
-                                response_times.get(row["id"]), resolution_times.get(row["id"]))})
-    return dict(user=user, agents=agents, steps=STEPS, members=members, products=products, tickets=tickets, priorities=PRIORITIES, states=STATES, ai=enabled(), sla_policy=POLICY)
+                           | {"sla": sla.calculate(row["created"], row["level"],
+                                response_times.get(row["id"]), row["resolved"], now,
+                                settings=json.loads(row["settings"]) if row["settings"] else settings,
+                                started=row["started"], linked=bool(row["linked"]))})
+    return dict(user=user, agents=agents, steps=STEPS, members=members, products=products, tickets=tickets, priorities=PRIORITIES, states=STATES, ai=enabled(), sla_policy=dict(enumerate(settings["targets"])),
+                sla_rules=dict(settings, version=policy["version"]))
+
+
+@app.put("/api/sla", dependencies=[Depends(admin)])
+def configure_sla(rules: sla.Rules):
+    if any(a > b for a, b in rules.targets):
+        raise HTTPException(422, "A primeira resposta não pode ter prazo maior que a resolução.")
+    with database() as db:
+        db.begin(write=True)
+        result = db.execute("""UPDATE sla_rules SET version=version+1,settings=?
+                             WHERE id=1 AND version=?""",
+                            (rules.model_dump_json(exclude={"version"}), rules.version))
+        if not result.rowcount:
+            raise HTTPException(409, "Regras alteradas. Atualize a fila e abra novamente.")
+    return {"version": rules.version + 1}
 
 
 @app.get("/api/tickets/{tid}", dependencies=[Depends(current)])

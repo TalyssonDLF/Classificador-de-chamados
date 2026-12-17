@@ -21,14 +21,6 @@ function workFilter(){
     ${[["all","Toda a equipe"],["mine","Meus chamados"],["none","Sem responsável"],["late","Retorno atrasado"]].map(([v,label])=>
       `<option value="${v}" ${ownerFilter===v?"selected":""}>${label}</option>`).join("")}</select></label>`;
 }
-function slaBadge(t){
-  if(!t.sla)return "";
-  const labels={met:"Cumprido",breached:"Vencido",warning:"Vence em breve",on_track:"No prazo"};
-  const s=t.sla.resolution_status;
-  const response=t.sla.response_status;
-  const deadline=new Date(t.sla.resolution_due*1000).toLocaleString("pt-BR");
-  return `<span class="sla-badge sla-${s}" title="Resolução até ${deadline}; primeira resposta: ${labels[response]}">SLA ${labels[s]}</span>`;
-}
 function attributes(t){
   const agent=currentAgent(t);
   return `<span class="assignment">\n    ${slaBadge(t)}
@@ -101,7 +93,7 @@ function quickStep(state){
 async function openSheet(id){
   const ticket=byId(id);
   const detail=await api("tickets/"+id);
-  if(!data||page!==BOARD)return;
+  if(!data||![BOARD,SLA].includes(page))return;
   if(detail.version!==ticket.version){
     await reload();message("Chamado atualizado. Abra-o novamente.");return;
   }

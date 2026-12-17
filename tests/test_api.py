@@ -159,7 +159,9 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(c.post("/api/auth/activate",headers=h,json=payload).status_code,200)
         self.assertEqual(c.post("/api/auth/activate",headers=h,json=payload).status_code,400)
         session=c.cookies.get("nexo_session")
-        self.assertEqual(c.get("/api/queue",headers=h).json()["members"],[])
+        queue = c.get("/api/queue",headers=h).json()
+        self.assertEqual(queue["members"],[])
+        self.assertEqual(c.put("/api/sla",headers=h,json=queue["sla_rules"]).status_code,403)
         self.assertEqual(c.get("/api/tickets/1",headers=h).status_code,200)
         for path,body in [("products",{"name":"Novo"}),("accounts",user),("manual/1",self.payload)]:
             self.assertEqual(c.post("/api/"+path,headers=h,json=body).status_code,403)
@@ -252,3 +254,57 @@ class ApiTest(unittest.TestCase):
         ticket=self.client.get("/api/queue",headers=self.admin).json()["tickets"][0]
         self.assertEqual(ticket["followup"],"")
         self.assertEqual(ticket["owner"],1)
+
+    def test_sla_policy(self):
+        def queue():
+            return self.client.get("/api/queue", headers=self.admin).json()
+        def save(rules):
+            return self.client.put("/api/sla", headers=self.admin, json=rules).status_code
+        self.post()
+        rules = queue()["sla_rules"]
+        self.assertEqual(save(rules | dict(warning=0)), 422)
+        self.assertEqual(save(rules | dict(targets=[[4, 2]]*4)), 422)
+        rules["targets"][0] = [2, 6]
+        self.assertEqual(save(rules), 200)
+        self.assertEqual(save(rules), 409)
+        self.post(external_id="new")
+        self.client.post("/api/manual/1", headers=self.admin,json=self.payload | dict(external_id="manual"))
+        rows = {t["external_id"]:t for t in queue()["tickets"]}
+        for key, hours in [("abc",1), ("new",2)]:
+            self.assertEqual(rows[key]["sla"]["response_due"]-rows[key]["created"], hours*3600)
+        self.assertEqual(rows["manual"]["sla"]["response_status"], "na")
+
+    def test_sla_reopen_and_migration(self):
+        from app import setup
+        self.post()
+        def clock():
+            return self.client.get("/api/queue", headers=self.admin).json()["tickets"][0]["sla"]
+        def edit(version,state):
+            self.client.patch("/api/tickets/1",headers=self.admin,json=dict(
+                version=version,state=state,level=0,note="Exemplo → Resolvidos")).raise_for_status()
+        with database() as db:
+            db.execute("UPDATE tickets SET created=created-7200")
+            db.execute("UPDATE sla_clock SET started=started-7200")
+        self.assertTrue(clock()["escalated"])
+        edit(1,1)
+        edit(2,2)
+        self.assertEqual(clock()["response_status"],"missing")
+        self.assertFalse(clock()["escalated"])
+        edit(3,1)
+        reopened=clock()
+        self.assertIsNone(reopened["resolved_at"])
+        self.assertTrue(reopened["escalated"])
+        self.assertGreater(reopened["resolution_due"]-reopened["response_due"], 4*3600)
+        with database() as db:
+            db.execute("DELETE FROM sla_clock")
+        setup()
+        self.assertEqual(clock(), reopened)
+
+    def test_priority_language(self):
+        def rank(description):
+            return analyze(Ticket(title="Sistema",external_id="test",description=description))["level"]
+        self.assertEqual(rank("Sem perda de dados. Gostaria de incluir um filtro."),2)
+        self.assertEqual(rank("Não há vazamento, mas houve cobrança em dobro."),0)
+        self.assertEqual(rank("Todos os usuários não conseguem entrar."),0)
+        self.assertEqual(rank("Não conseguimos entrar no sistema geral."),0)
+        self.assertEqual(rank("O sistema não está fora do ar. Ajuste visual."),3)

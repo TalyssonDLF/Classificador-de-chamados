@@ -33,7 +33,7 @@ function integrations(){
     <p>Opcionais · impact, blocked, workaround, kind e risk.</p>
     <p>201 · Criado<br>200 · Já recebido<br>401 · Chave inválida<br>409 · ID em conflito<br>422 · Revise os campos</p>
     <a href="/openapi.json" target="_blank" rel="noopener">Contrato OpenAPI</a></details>
-    <p>Resumos · ${data.ai?"IA configurada":"Processamento local"}</p></div></div>`;
+    <p>Classificação local ativa · ${data.ai?"IA generativa configurada":"Resumo local · IA generativa desativada"}</p></div></div>`;
 }
 function checkForm(id){
   show("Testar conexão",`<form id="check" data-pid="${id}"><p>Verifique a chave de ${esc(findProduct(id).name)} sem criar um chamado. A chave não será salva.</p>

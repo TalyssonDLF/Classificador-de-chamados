@@ -53,6 +53,10 @@ def update(db, row, version, state, level, note, body="", sender="team"):
     tid = row["id"]
     now = int(time.time())
     db.execute("UPDATE tickets SET level=?,state=?,version=version+1 WHERE id=?", (level,state,tid))
+    if state == 2 and row["state"] != 2:
+        db.execute("UPDATE sla_clock SET resolved=? WHERE ticket=?", (now, tid))
+    elif row["state"] in (2, 5) and state == 1:
+        db.execute("UPDATE sla_clock SET started=?,resolved=NULL WHERE ticket=?", (now, tid))
     if body:
         db.execute("INSERT INTO messages(ticket,created,sender,body) VALUES(?,?,?,?)",
                    (tid,now,sender,body))

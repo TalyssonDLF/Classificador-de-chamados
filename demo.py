@@ -35,6 +35,7 @@ def seed():
             save(db, pid, ticket, int(time.time()) - [4,18,36,52,73,150,221,409,510,650,790][i]*60)
         db.execute("UPDATE tickets SET state=1 WHERE id IN (9,10)")
         db.execute("UPDATE tickets SET state=2 WHERE id=11")
+        db.execute("UPDATE sla_clock SET resolved=? WHERE ticket=11", (int(time.time()),))
 
 
 if __name__ == "__main__":

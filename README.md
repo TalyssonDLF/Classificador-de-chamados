@@ -124,3 +124,13 @@ A API disponibiliza a conversa para consulta pelo servidor de origem. Não envia
 - GET /api/v1/conversation?external_id=INC-145 retorna version, state_id, state, priority e messages. A chave limita o acesso ao software de origem. A resposta exclui notas internas, dados de responsáveis e histórico administrativo.
 - POST /api/v1/conversation usa a mesma chave e recebe um JSON como `{"external_id":"INC-145","version":2,"action":"reply","message":"O erro ocorreu no celular."}`. Use a versão atual lida pelo GET. Em conflito HTTP 409, recarregue a conversa antes de reenviar.
 - reply envia mensagem e devolve chamados em espera ou validação à equipe. confirm encerra um chamado resolvido. reopen exige justificativa e reabre um chamado resolvido ou encerrado.
+
+### Central de SLA
+
+O administrador ajusta os prazos em **Central de SLA → Regras de SLA**. A regra inicial usa 1/4, 4/24, 24/72 e 48/168 horas para resposta e resolução, da prioridade imediata ao backlog. O aviso inicial é de 60 minutos. A edição vale para novos chamados. Mudar a prioridade seleciona a respectiva faixa da regra original.
+
+A contagem inclui o tempo em espera. Só uma mensagem da equipe conta como primeira resposta. Chamados manuais medem apenas resolução. Ao reabrir, começa um novo prazo de resolução. O indicador de cumprimento considera os chamados concluídos e exige todas as metas aplicáveis, inclusive a resposta nos canais integrados.
+
+A fila Escalados reúne automaticamente chamados abertos com prazo pendente vencido. É um aviso interno, sem e-mail ou troca de responsável. A fila é recalculada a cada consulta e o painel aberto consulta a cada 30 segundos fora de edições.
+
+A classificação de categoria e o resumo extrativo funcionam localmente. A prioridade segue regras de impacto e risco, com revisão humana. O resumo generativo opcional depende de AI_BASE_URL, AI_MODEL e, quando exigida pelo provedor, AI_KEY. Ao habilitá-lo, o relato é enviado ao provedor externo.
