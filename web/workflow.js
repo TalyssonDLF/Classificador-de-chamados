@@ -3,7 +3,7 @@
 const BOARD=5, statesByPage={0:0,1:1,2:2,6:3,7:4,8:5};
 const columns=[0,1,3,4,2];
 const labels=["Triagem","Em andamento","Resolvidos","Aguardando retorno","Em validação","Encerrados"];
-const workPage=()=>page===BOARD || Object.hasOwn(statesByPage,page);
+const workPage=()=>page===BOARD || Object.prototype.hasOwnProperty.call(statesByPage,page);
 const inView=t=>page===BOARD?t.state!==5:t.state===statesByPage[page];
 const canEdit=()=>data.user.role!=="viewer";
 const currentAgent=t=>data.agents.find(a=>a.id===t.owner);

@@ -34,7 +34,7 @@ function themeSwitch(){
 }
 const logos = {"Atlas Pay":"atlas", Orbit:"orbit","Vértice ERP":"vertice"};
 function logo(p){
-  const symbol = Object.hasOwn(logos,p.name) ? icon(logos[p.name]) : esc(p.name[0].toUpperCase());
+  const symbol = Object.prototype.hasOwnProperty.call(logos,p.name) ? icon(logos[p.name]) : esc(p.name[0].toUpperCase());
   return `<span class="logo l${p.id%5}">${symbol}</span>`;
 }
 const date = seconds => new Date(seconds*1000).toLocaleString("pt-BR");
